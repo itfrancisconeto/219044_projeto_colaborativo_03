@@ -35,13 +35,22 @@ class TestePipeline(TestCase):
         c = self.ctx
         base = pd.DataFrame([{'ID':f'{g}-{i}', 'grupo':g, 'camada':camada}
             for g in range(6) for i,camada in enumerate(['Superficial','Superficial','Profunda'])])
-        c.update(base=base, G=base.grupo)
+        c.update(
+            base=base,
+            G=base.grupo,
+            N_SUPERFICIAIS=6,
+            N_PROFUNDOS=2
+        )
+
         dados.definir_folds(c)
         for fold in range(1,4):
             ss = {s:(treino,teste) for f,s,treino,teste in c['splits'] if f==fold}
             a,b,k = [ss[s][0] for s in 'ABC']
             t = ss['A'][1]
             self.assertEqual(len(a),len(k))
+            self.assertEqual(len(a), 6)
+            self.assertEqual(len(b), 8)
+            self.assertEqual(len(k), 6)
             self.assertTrue(set(a).issubset(b))
             self.assertTrue(set(k).issubset(b))
             self.assertTrue(base.iloc[a].camada.eq('Superficial').all())
@@ -52,13 +61,30 @@ class TestePipeline(TestCase):
         self.assertTrue(c['aloc'].query("cenario == 'A' and papel == 'teste'").ID.is_unique)
 
     def test_configuracao_tabpfn_cpu(self):
-        """Inspeciona os argumentos da fábrica; não executa o modelo fundacional."""
+        """Verifica a configuração econômica do TabPFN na CPU."""
         modelos.preparar_modelos(self.ctx)
+
         modulo = Mock()
-        with patch.dict(sys.modules, {'tabpfn': modulo}), patch.object(modelos,'version',return_value='2.0.9'):
+        torch_mock = Mock()
+
+        with patch.dict(sys.modules, {
+            'tabpfn': modulo,
+            'torch': torch_mock
+        }), patch.object(modelos, 'version', return_value='2.0.9'):
+
             self.ctx['criar_tabpfn']()
-        modulo.TabPFNRegressor.assert_called_once_with(device='cpu', n_estimators=4,
-            random_state=42, ignore_pretraining_limits=True)
+
+        torch_mock.set_num_threads.assert_called_once_with(2)
+
+        modulo.TabPFNRegressor.assert_called_once_with(
+            device='cpu',
+            n_estimators=1,
+            random_state=42,
+            ignore_pretraining_limits=False,
+            fit_mode='low_memory',
+            memory_saving_mode=True,
+            n_jobs=1
+        )
 
     def test_analise_e_pacotes(self):
         """Confere resumo, diferenças pareadas e separação dos arquivos FAIR."""

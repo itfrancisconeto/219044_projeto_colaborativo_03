@@ -53,9 +53,18 @@
     "torch": "2.15.0",
     "psutil": "7.2.2"
   },
-  "tabpfn_solicitado": false,
+  "treinamento_superficial": 375,
+  "treinamento_profundo": 125,
+  "estrategia_amostragem": "por publicacao, sem reposicao",
+  "tabpfn_solicitado": true,
   "tabpfn_device": "cpu",
-  "tabpfn_ignore_pretraining_limits": true,
+  "tabpfn_estimadores": 1,
+  "tabpfn_threads": 2,
+  "tabpfn_lote_predicao": 16,
+  "tabpfn_ignore_pretraining_limits": false,
+  "tabpfn_fit_mode": "low_memory",
+  "tabpfn_memory_saving_mode": true,
+  "tabpfn_n_jobs": 1,
   "tabpfn_pesos": "v2 regressor; acesso/licença próprios; sem fine-tuning",
   "busca": "2 configurações x 2 folds internos + refit por baseline",
   "metricas": "MAE, RMSE, R2, MAE_estudo",
@@ -66,6 +75,7 @@
     "MLP": 9,
     "Mediana": 9,
     "RF": 9,
+    "TabPFN_v2": 9,
     "XGBoost": 9
   },
   "comparacao_por_estudo": "diferencas_por_estudo.csv e mae_global_por_estudo.csv"

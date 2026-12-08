@@ -28,6 +28,8 @@ def preparar_modelos(ctx):
     NUM = ctx['NUM']
     N_JOBS = ctx['N_JOBS']
     SEED = ctx['SEED']
+    TABPFN_ESTIMADORES = ctx['TABPFN_ESTIMADORES']
+    TABPFN_THREADS = ctx['TABPFN_THREADS']
 
     class CatBoostCompativel(RegressorMixin, BaseEstimator):
         """Adaptador de API sklearn; preserva o algoritmo CatBoost e seus parâmetros."""
@@ -81,16 +83,23 @@ def preparar_modelos(ctx):
 
 
     def criar_tabpfn():
-        """Inicializa TabPFN v2 exclusivamente na CPU, com contexto completo."""
+        """Inicializa TabPFN v2 na CPU com economia de memória."""
+        import torch
         from tabpfn import TabPFNRegressor
+
         if version('tabpfn') != '2.0.9':
-            raise RuntimeError('Instale tabpfn==2.0.9 para reproduzir a versão v2 deste experimento.')
-        # A v2 bloqueia por padrão contextos grandes na CPU. Mantemos todas as amostras.
+            raise RuntimeError(
+                'Instale tabpfn==2.0.9 para reproduzir a versão v2 deste experimento.'
+            )
+
+        # Limita o paralelismo do PyTorch.
+        torch.set_num_threads(TABPFN_THREADS)
+
         return TabPFNRegressor(
             device='cpu',
-            n_estimators=4,
+            n_estimators=TABPFN_ESTIMADORES,
             random_state=SEED,
-            ignore_pretraining_limits=True,
+            ignore_pretraining_limits=False,
             fit_mode='low_memory',
             memory_saving_mode=True,
             n_jobs=1
@@ -121,6 +130,9 @@ def treinar(ctx):
     modelos_tradicionais = ctx['modelos_tradicionais']
     pipeline = ctx['pipeline']
     splits = ctx['splits']
+    TABPFN_ESTIMADORES = ctx['TABPFN_ESTIMADORES']
+    TABPFN_THREADS = ctx['TABPFN_THREADS']
+    TABPFN_LOTE = ctx['TABPFN_LOTE']
 
     # Atividade do professor — pp. 11–14 e 20
 
@@ -137,7 +149,24 @@ def treinar(ctx):
             model = DummyRegressor(strategy='median').fit(X.iloc[treino], Y.iloc[treino])
             return model, {}, 1, np.nan
         if nome == 'TabPFN_v2':
-            return pipeline(criar_tabpfn()).fit(X.iloc[treino],Y.iloc[treino]), {'n_estimators':4,'fine_tuning':False,'device':'cpu','ignore_pretraining_limits':True}, 1, np.nan
+
+            model = pipeline(criar_tabpfn()).fit(
+                X.iloc[treino], Y.iloc[treino]
+            )
+
+            params = {
+                'n_estimators': TABPFN_ESTIMADORES,
+                'fine_tuning': False,
+                'device': 'cpu',
+                'ignore_pretraining_limits': False,
+                'fit_mode': 'low_memory',
+                'memory_saving_mode': True,
+                'n_jobs': 1,
+                'threads': TABPFN_THREADS,
+                'lote_predicao': TABPFN_LOTE
+            }
+
+            return model, params, 1, np.nan
         estimador, grade = modelos_tradicionais()[nome]
         grade = {'reg__regressor__'+k:v for k,v in grade.items()}
         busca = GridSearchCV(pipeline(estimador), grade, cv=GroupKFold(K_INTERNO),
@@ -152,7 +181,21 @@ def treinar(ctx):
         t = perf_counter()
         model, params, n_ajustes, mae_cv = ajustar_modelo(nome, treino)
         tempo_treino = perf_counter()-t
-        t = perf_counter(); pred = model.predict(X.iloc[teste]); tempo_pred = perf_counter()-t
+        t = perf_counter()
+
+        if nome == 'TabPFN_v2':
+
+            # Processa pequenos lotes para reduzir o uso de RAM.
+            pred = np.concatenate([
+                model.predict(X.iloc[teste[i:i + TABPFN_LOTE]])
+                for i in range(0, len(teste), TABPFN_LOTE)
+            ])
+
+        else:
+
+            pred = model.predict(X.iloc[teste])
+
+        tempo_pred = perf_counter() - t
         assert np.isfinite(pred).all()
         info = {'fold':fold, 'cenario':cenario, 'modelo':nome,'n_treino':len(treino),'n_teste':len(teste),
                 'ajustes':n_ajustes, 'MAE_cv_interno':mae_cv, 'tempo_treino_s':tempo_treino,'tempo_pred_s':tempo_pred,

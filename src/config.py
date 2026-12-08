@@ -29,7 +29,15 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         BIB=['Author','Title','Publication year','Journal'],
         ORDEM=['Superficial','Profunda','Transição','Pontual','Sem profundidade','Intervalo inválido'],
         VERSOES=versoes, ALVO='abundance_corrected', NUM=NUM, CAT=CAT, PREDITORES=NUM+CAT,
-        LIMIAR=20, K_EXTERNO=3, K_INTERNO=2, N_JOBS=2, EXECUTAR_TABPFN=executar_tabpfn,
+        LIMIAR=20, K_EXTERNO=3, K_INTERNO=2, N_JOBS=2,
+        EXECUTAR_TABPFN=executar_tabpfn,
+        # Orçamento de treinamento — slide 13.
+        N_SUPERFICIAIS=375,
+        N_PROFUNDOS=125,
+        # Configuração do TabPFN para CPU.
+        TABPFN_ESTIMADORES=1,
+        TABPFN_THREADS=2,
+        TABPFN_LOTE=16,
         ARQUIVO_UNIDADES=raiz/'data'/'unidades_confirmadas.csv')
 
 

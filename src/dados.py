@@ -695,6 +695,42 @@ def definir_folds(ctx):
     RESULTADOS = ctx['RESULTADOS']
     SEED = ctx['SEED']
     base = ctx['base']
+    N_SUPERFICIAIS = ctx['N_SUPERFICIAIS']
+    N_PROFUNDOS = ctx['N_PROFUNDOS']
+
+    def amostrar_por_estudo(indices, n, rng):
+        """Seleciona registros sem reposição, priorizando
+        a diversidade das publicações científicas."""
+
+        indices = np.asarray(indices, dtype=int)
+
+        if not 0 < n <= len(indices):
+            raise ValueError('Quantidade inválida para amostragem.')
+
+        grupos = G.iloc[indices].to_numpy()
+
+        # Seleciona inicialmente um registro por publicação.
+        representantes = np.array([
+            rng.choice(indices[grupos == estudo])
+            for estudo in pd.unique(grupos)
+        ], dtype=int)
+
+        # Caso existam mais publicações que vagas disponíveis.
+        if len(representantes) >= n:
+            return np.sort(
+                rng.choice(representantes, n, replace=False)
+            )
+
+        # Completa a amostra com os registros restantes.
+        restantes = np.setdiff1d(indices, representantes)
+
+        complemento = rng.choice(
+            restantes,
+            n - len(representantes),
+            replace=False
+        )
+
+        return np.sort(np.r_[representantes, complemento])
 
     # Atividade do professor — pp. 10–13 e 20–21
 
@@ -705,13 +741,41 @@ def definir_folds(ctx):
         for fold, (_, pos) in enumerate(GroupKFold(K_EXTERNO).split(profundos, groups=G.iloc[profundos]), 1):
             teste = profundos[pos]
             livre = ~G.isin(G.iloc[teste])
-            a = base.index[livre & base.camada.eq('Superficial')].to_numpy()
-            d = base.index[livre & base.camada.eq('Profunda')].to_numpy()
-            b = np.sort(np.r_[a, d])
+            superficiais = base.index[
+                livre & base.camada.eq('Superficial')
+            ].to_numpy()
+
+            profundos_treino = base.index[
+                livre & base.camada.eq('Profunda')
+            ].to_numpy()
+
             rng = np.random.default_rng(SEED + fold)
-            assert len(a) >= len(d) > 0
-            c = np.sort(np.r_[rng.choice(a, len(a)-len(d), replace=False), d])
+
+            # Cenário A: treinamento exclusivamente superficial.
+            a = amostrar_por_estudo(
+                superficiais, N_SUPERFICIAIS, rng
+            )
+
+            # Amostras profundas compartilhadas por B e C.
+            d = amostrar_por_estudo(
+                profundos_treino, N_PROFUNDOS, rng
+            )
+
+            # Cenário B: adiciona amostras profundas ao cenário A.
+            b = np.sort(np.r_[a, d])
+
+            # Cenário C: substitui parte das superficiais por profundas,
+            # preservando a quantidade de registros do cenário A.
+            c_superficiais = amostrar_por_estudo(
+                a, N_SUPERFICIAIS - N_PROFUNDOS, rng
+            )
+
+            c = np.sort(np.r_[c_superficiais, d])
+
+            # Verifica os invariantes do desenho experimental.
             assert len(c) == len(a)
+            assert len(b) == N_SUPERFICIAIS + N_PROFUNDOS
+            assert len(b) <= 1000
             for nome, treino in {'A':a, 'B':b, 'C':c}.items():
                 assert not set(G.iloc[treino]) & set(G.iloc[teste])
                 assert G.iloc[treino].nunique() >= K_INTERNO

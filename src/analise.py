@@ -137,7 +137,20 @@ def exportar(ctx):
             'folds_externos':K_EXTERNO,'folds_internos':K_INTERNO,'cenarios':{'A':'superficial','B':'superficial + profundo','C':'mesmo n de A com profundos substituindo superficiais'},
             'python':platform.python_version(),'sistema':platform.platform(),'cpu':platform.processor(),
             'cpu_logicos':os.cpu_count(),'ram_GiB':psutil.virtual_memory().total/2**30,'gpu_disponivel_no_ambiente':gpu,'dispositivo_experimentos':'cpu',
-            'bibliotecas':libs,'tabpfn_solicitado':EXECUTAR_TABPFN,'tabpfn_device':'cpu','tabpfn_ignore_pretraining_limits':True,'tabpfn_pesos':'v2 regressor; acesso/licença próprios; sem fine-tuning',
+            'bibliotecas': libs,
+            'treinamento_superficial': ctx['N_SUPERFICIAIS'],
+            'treinamento_profundo': ctx['N_PROFUNDOS'],
+            'estrategia_amostragem': 'por publicacao, sem reposicao',
+            'tabpfn_solicitado': EXECUTAR_TABPFN,
+            'tabpfn_device': 'cpu',
+            'tabpfn_estimadores': ctx['TABPFN_ESTIMADORES'],
+            'tabpfn_threads': ctx['TABPFN_THREADS'],
+            'tabpfn_lote_predicao': ctx['TABPFN_LOTE'],
+            'tabpfn_ignore_pretraining_limits': False,
+            'tabpfn_fit_mode': 'low_memory',
+            'tabpfn_memory_saving_mode': True,
+            'tabpfn_n_jobs': 1,
+            'tabpfn_pesos': 'v2 regressor; acesso/licença próprios; sem fine-tuning',
             'busca':'2 configurações x 2 folds internos + refit por baseline','metricas':'MAE, RMSE, R2, MAE_estudo',
             'status':'exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo',
             'modelos_folds_concluidos':metricas.groupby('modelo').size().to_dict(), 'comparacao_por_estudo':'diferencas_por_estudo.csv e mae_global_por_estudo.csv'}
@@ -148,7 +161,7 @@ def exportar(ctx):
         dic.to_csv(RESULTADOS/'dicionario.csv')
         (RESULTADOS/'README.md').write_text(f"""# Experimentos de generalização vertical — 219044
 Fonte: Wu et al. (2026), https://doi.org/{DOI}, CC BY 4.0; preprint https://doi.org/{ARTIGO}. Atribuir autores e fontes primárias. Excel bruto não incluído.
-Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. O contexto completo acima de 1.000 linhas exige a configuração ignore_pretraining_limits=True; a execução pode consumir tempo e RAM elevados. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
+Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. O contexto de treinamento é limitado por um orçamento computacional comum a todos os modelos, com amostragem reproduzível por publicação. O TabPFN utiliza CPU, economia de memória e predição em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
 O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §12. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; não se exige igualdade com o arquivo oficial para esta execução autorizada.
 A/B/C e divisão por publicações: §13. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
 """,encoding='utf-8')
