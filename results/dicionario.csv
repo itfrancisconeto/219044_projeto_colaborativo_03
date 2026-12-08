@@ -1,0 +1,33 @@
+,descricao,unidade,papel,tipo,ausentes_pct,papel_experimento
+ID,Identificador de registro,—,chave,int64,0.0,excluído/diagnóstico
+Original Land use,Uso original do solo,categoria,metadado,string,0.0,excluído/diagnóstico
+Land use,Uso harmonizado do solo,categoria,candidato,string,0.0,preditor
+Sample pretreatment,Pré-tratamento da amostra,texto,candidato,string,0.11295788284653865,preditor
+Identification and Quantification of MPs,Identificação e quantificação de MPs,texto,candidato,string,0.0,preditor
+Matching degree,Grau de correspondência analítica,confirmar escala,auditar; não usar,string,47.21639502985315,excluído/diagnóstico
+Size min(μm),Limite inferior de tamanho reportado,μm,candidato condicional,float64,4.550588994674842,preditor
+Size max(μm),Limite superior de tamanho reportado,μm,candidato condicional,float64,0.32273680813296757,preditor
+Publication year,Ano de publicação,ano,grupo / diagnóstico,int64,0.0,excluído/diagnóstico
+Sampling date,Data de coleta na precisão original,data / texto,diagnóstico,string,18.040987574632886,excluído/diagnóstico
+Author,Autor da publicação,texto,grupo,string,0.0,excluído/diagnóstico
+Title,Título da publicação,texto,grupo,string,0.0,excluído/diagnóstico
+Journal,Periódico da publicação,texto,grupo,string,0.0,excluído/diagnóstico
+Location,Local de coleta reportado,texto,diagnóstico,string,0.0,excluído/diagnóstico
+Latitude,Latitude geográfica,graus,diagnóstico,float64,0.0,excluído/diagnóstico
+Longitude,Longitude geográfica,graus,diagnóstico,float64,0.0,excluído/diagnóstico
+Layer,Identificador/ordem de camada reportada,código,diagnóstico,float64,2.1139260932709374,excluído/diagnóstico
+Upper depth (cm),Limite superior da amostragem,cm,candidato,float64,4.227852186541875,preditor
+Lower depth (cm),Limite inferior da amostragem,cm,candidato,float64,4.857188962401162,preditor
+abundance_numeric,Abundância numérica antes da correção de tamanho,itens/kg quando aplicável; auditar,alvo exploratório,float64,1.0004841052121995,excluído/diagnóstico
+CF,Fator de correção pela faixa de tamanho,adimensional,não usar,float64,4.550588994674842,excluído/diagnóstico
+abundance_corrected,Abundância corrigida por faixa de tamanho,auditar,não usar,float64,5.5510730998870415,alvo corrigido; unidade a auditar
+Size range,Intervalos de tamanho observados/reportados,texto,não usar,string,2.7271260287235757,excluído/diagnóstico
+Dominant size range,Faixa dominante de tamanho,texto,não usar,string,2.7271260287235757,excluído/diagnóstico
+Dominant polymer,Polímero dominante,categoria,não usar,string,9.181862191382926,excluído/diagnóstico
+Standardized Size Bin,Classe de tamanho padronizada,categoria,não usar,string,4.873325802807811,excluído/diagnóstico
+Dominant shape,Forma dominante,categoria,não usar,string,8.132967564950782,excluído/diagnóstico
+SOC/SOM (g/kg),Carbono orgânico ou matéria orgânica,g/kg; distinguir SOC/SOM,candidato condicional,string,86.62255930288849,excluído/diagnóstico
+Clay (%),Fração de argila,%,candidato condicional,string,91.14087461675004,excluído/diagnóstico
+Silt (%),Fração de silte,%,candidato condicional,string,91.14087461675004,excluído/diagnóstico
+Sand (%),Fração de areia,%,candidato condicional,string,91.14087461675004,excluído/diagnóstico
+pH,pH do solo,adimensional,candidato condicional,string,80.95852832015491,excluído/diagnóstico

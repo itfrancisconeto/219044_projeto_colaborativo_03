@@ -1,0 +1,29 @@
+grupo,categoria,unidade,papel
+ID,,—,chave/metadado
+Land use,,—,chave/metadado
+Size (%),<100 μm,%,descrição de partículas; não usar como preditor
+Size (%),100-500 μm,%,descrição de partículas; não usar como preditor
+Size (%),500-1000 μm,%,descrição de partículas; não usar como preditor
+Size (%),1000-5000 μm,%,descrição de partículas; não usar como preditor
+Shape (%),Fiber,%,descrição de partículas; não usar como preditor
+Shape (%),Fragment,%,descrição de partículas; não usar como preditor
+Shape (%),Pellet,%,descrição de partículas; não usar como preditor
+Shape (%),Foam,%,descrição de partículas; não usar como preditor
+Shape (%),Film,%,descrição de partículas; não usar como preditor
+Shape (%),Others,%,descrição de partículas; não usar como preditor
+Composition(%),PP,%,descrição de partículas; não usar como preditor
+Composition(%),PE,%,descrição de partículas; não usar como preditor
+Composition(%),PAN,%,descrição de partículas; não usar como preditor
+Composition(%),PET,%,descrição de partículas; não usar como preditor
+Composition(%),Rayon,%,descrição de partículas; não usar como preditor
+Composition(%),PS,%,descrição de partículas; não usar como preditor
+Composition(%),PA,%,descrição de partículas; não usar como preditor
+Composition(%),PVC,%,descrição de partículas; não usar como preditor
+Composition(%),ABS,%,descrição de partículas; não usar como preditor
+Composition(%),PC,%,descrição de partículas; não usar como preditor
+Composition(%),PUR,%,descrição de partículas; não usar como preditor
+Composition(%),CE,%,descrição de partículas; não usar como preditor
+Composition(%),CP,%,descrição de partículas; não usar como preditor
+Composition(%),PMMA,%,descrição de partículas; não usar como preditor
+Composition(%),PES,%,descrição de partículas; não usar como preditor
+Composition(%),Others,%,descrição de partículas; não usar como preditor

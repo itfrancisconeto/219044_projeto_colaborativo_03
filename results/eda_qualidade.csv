@@ -1,0 +1,33 @@
+,tipo,ausentes,ausentes_pct,distintos,nao_numericos
+ID,int64,0,0.0,6197,
+Original Land use,string,0,0.0,295,
+Land use,string,0,0.0,6,
+Sample pretreatment,string,7,0.11295788284653865,226,
+Identification and Quantification of MPs,string,0,0.0,119,
+Matching degree,string,2926,47.21639502985315,20,
+Size min(μm),float64,282,4.550588994674842,57,0.0
+Size max(μm),float64,20,0.32273680813296757,16,0.0
+Publication year,int64,0,0.0,12,
+Sampling date,string,1118,18.040987574632886,204,
+Author,string,0,0.0,186,
+Title,string,0,0.0,297,
+Journal,string,0,0.0,97,
+Location,string,0,0.0,885,
+Latitude,float64,0,0.0,4580,0.0
+Longitude,float64,0,0.0,4505,0.0
+Layer,float64,131,2.1139260932709374,11,
+Upper depth (cm),float64,262,4.227852186541875,25,0.0
+Lower depth (cm),float64,301,4.857188962401162,36,0.0
+abundance_numeric,float64,62,1.0004841052121995,2493,0.0
+CF,float64,282,4.550588994674842,83,0.0
+abundance_corrected,float64,344,5.5510730998870415,3249,0.0
+Size range,string,169,2.7271260287235757,1743,
+Dominant size range,string,169,2.7271260287235757,250,
+Dominant polymer,string,569,9.181862191382926,97,
+Standardized Size Bin,string,302,4.873325802807811,5,
+Dominant shape,string,504,8.132967564950782,62,
+SOC/SOM (g/kg),string,5368,86.62255930288849,557,20.0
+Clay (%),string,5648,91.14087461675004,253,14.0
+Silt (%),string,5648,91.14087461675004,276,14.0
+Sand (%),string,5648,91.14087461675004,267,14.0
+pH,string,5017,80.95852832015491,488,113.0

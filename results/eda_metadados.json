@@ -1,0 +1,76 @@
+{
+  "titulo": "EDA de microplásticos no solo por profundidade",
+  "disciplina": "219044",
+  "equipe": [
+    "Francisco Dias",
+    "Gustavo Pimentel",
+    "Tiago Ribeiro"
+  ],
+  "fonte": "https://doi.org/10.5281/zenodo.20806151",
+  "preprint": "https://doi.org/10.5194/essd-2026-536",
+  "versao_publicada": "v1",
+  "licenca_dados": "CC BY 4.0",
+  "licenca_codigo": "a definir pela equipe",
+  "identidade_arquivo": {
+    "arquivo": "A global dataset of soil microplastics (2005-2026).xlsx",
+    "bytes": 1093727,
+    "md5": "fdf8cb07458ca3fc922417ee1904d527",
+    "sha256": "04102c01ac9b1ae990965f6b0adfb9df3c08abe716c8bb25165420eb1b31190e",
+    "md5_zenodo": "9900e8814efde19aed1f54ec88bd1bf1",
+    "md5_coincide": false
+  },
+  "estrutura": {
+    "linhas_information": 6197,
+    "colunas_information": 32,
+    "linhas_characteristics": 6197,
+    "colunas_characteristics": 28,
+    "ID_ausente_information": 0,
+    "ID_ausente_characteristics": 0,
+    "ID_repetido_information": 0,
+    "ID_repetido_characteristics": 0,
+    "ID_so_information": 0,
+    "ID_so_characteristics": 0,
+    "uso_solo_divergente": 0
+  },
+  "python": "3.12.16",
+  "sistema": "Linux-7.0.0-28-generic-x86_64-with-glibc2.41",
+  "bibliotecas": {
+    "pandas": "2.3.3",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2",
+    "openpyxl": "3.1.5",
+    "scikit-learn": "1.6.1"
+  },
+  "seed": 42,
+  "limite_cm": 20,
+  "limites_exploratorios_cm": [
+    10,
+    15,
+    20,
+    30,
+    40,
+    50
+  ],
+  "folds_preliminares": 5,
+  "alvo": "abundance_numeric",
+  "unidade_alvo": "itens/kg quando aplicável; unidade por registro a confirmar",
+  "criterios": "alvo numérico finito e não negativo; intervalo positivo; superfície: inferior <= limiar; profunda: superior >= limiar; cruzamento: transição; grupos por publicação",
+  "preditores_candidatos": [
+    "Upper depth (cm)",
+    "Lower depth (cm)",
+    "Size min(μm)",
+    "Size max(μm)",
+    "SOC/SOM (g/kg)",
+    "Clay (%)",
+    "Silt (%)",
+    "Sand (%)",
+    "pH",
+    "Land use",
+    "Sample pretreatment",
+    "Identification and Quantification of MPs"
+  ],
+  "coordenadas": "somente diagnóstico",
+  "duplicatas": "sinalizadas, não removidas",
+  "outliers": "sinalizados, não removidos",
+  "status": "EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos"
+}

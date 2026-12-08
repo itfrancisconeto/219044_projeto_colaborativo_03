@@ -1,0 +1,72 @@
+{
+  "fonte": "https://doi.org/10.5281/zenodo.20806151",
+  "preprint": "https://doi.org/10.5194/essd-2026-536",
+  "versao_fonte": "v1",
+  "licenca_dados": "CC BY 4.0",
+  "licenca_codigo": "pendente",
+  "arquivo": {
+    "arquivo": "A global dataset of soil microplastics (2005-2026).xlsx",
+    "bytes": 1093727,
+    "md5": "fdf8cb07458ca3fc922417ee1904d527",
+    "sha256": "04102c01ac9b1ae990965f6b0adfb9df3c08abe716c8bb25165420eb1b31190e",
+    "md5_zenodo": "9900e8814efde19aed1f54ec88bd1bf1",
+    "md5_coincide": false
+  },
+  "alvo": "abundance_corrected",
+  "unidade": "operacional: CF válido, unidade não confirmada por ID",
+  "limiar_cm": 20,
+  "preditores": [
+    "Upper depth (cm)",
+    "Lower depth (cm)",
+    "Size min(μm)",
+    "Size max(μm)",
+    "Land use",
+    "Sample pretreatment",
+    "Identification and Quantification of MPs"
+  ],
+  "transformacao": "log1p, inversa expm1, métricas em escala original",
+  "seed": 42,
+  "folds_externos": 3,
+  "folds_internos": 2,
+  "cenarios": {
+    "A": "superficial",
+    "B": "superficial + profundo",
+    "C": "mesmo n de A com profundos substituindo superficiais"
+  },
+  "python": "3.12.16",
+  "sistema": "Linux-7.0.0-28-generic-x86_64-with-glibc2.41",
+  "cpu": "",
+  "cpu_logicos": 8,
+  "ram_GiB": 19.352886199951172,
+  "gpu_disponivel_no_ambiente": "não disponível",
+  "dispositivo_experimentos": "cpu",
+  "bibliotecas": {
+    "numpy": "2.5.5",
+    "pandas": "2.3.3",
+    "matplotlib": "3.11.2",
+    "openpyxl": "3.1.5",
+    "scikit-learn": "1.6.1",
+    "xgboost": "3.1.3",
+    "lightgbm": "4.6.0",
+    "catboost": "1.2.8",
+    "tabpfn": "2.0.9",
+    "torch": "2.15.0",
+    "psutil": "7.2.2"
+  },
+  "tabpfn_solicitado": false,
+  "tabpfn_device": "cpu",
+  "tabpfn_ignore_pretraining_limits": true,
+  "tabpfn_pesos": "v2 regressor; acesso/licença próprios; sem fine-tuning",
+  "busca": "2 configurações x 2 folds internos + refit por baseline",
+  "metricas": "MAE, RMSE, R2, MAE_estudo",
+  "status": "exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo",
+  "modelos_folds_concluidos": {
+    "CatBoost": 9,
+    "LightGBM": 9,
+    "MLP": 9,
+    "Mediana": 9,
+    "RF": 9,
+    "XGBoost": 9
+  },
+  "comparacao_por_estudo": "diferencas_por_estudo.csv e mae_global_por_estudo.csv"
+}

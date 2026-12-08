@@ -86,8 +86,15 @@ def preparar_modelos(ctx):
         if version('tabpfn') != '2.0.9':
             raise RuntimeError('Instale tabpfn==2.0.9 para reproduzir a versão v2 deste experimento.')
         # A v2 bloqueia por padrão contextos grandes na CPU. Mantemos todas as amostras.
-        return TabPFNRegressor(device='cpu', n_estimators=4, random_state=SEED,
-                               ignore_pretraining_limits=True)
+        return TabPFNRegressor(
+            device='cpu',
+            n_estimators=4,
+            random_state=SEED,
+            ignore_pretraining_limits=True,
+            fit_mode='low_memory',
+            memory_saving_mode=True,
+            n_jobs=1
+        )
 
     print('Modelos:', list(modelos_tradicionais()), '+ TabPFN v2 + mediana')
 
