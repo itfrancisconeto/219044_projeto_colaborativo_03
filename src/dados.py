@@ -1,0 +1,736 @@
+"""Importação, EDA e preparação dos dados (seções 1–13)."""
+import hashlib, json, platform
+from pathlib import Path
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import GroupKFold
+from IPython.display import display
+from .config import compactar_resultados
+
+
+def importar(ctx):
+    """1. Proveniência e importação (FAIR — F, A, R)."""
+    # Dependências explícitas das etapas anteriores.
+    ARQUIVO = ctx['ARQUIVO']
+    MD5_PUBLICADO = ctx['MD5_PUBLICADO']
+
+    # Atividade do professor — pp. 6, 9, 17–18
+
+    def carregar_base(nome_arquivo):
+        """Carrega as duas abas sem alterar o arquivo de origem."""
+        arquivo = Path(nome_arquivo)
+        if not arquivo.exists():
+            try:
+                from google.colab import files
+            except ImportError:
+                raise FileNotFoundError(f'Coloque o Excel em {nome_arquivo}.')
+            enviados = files.upload()
+            nomes = [nome for nome in enviados if nome.lower().endswith('.xlsx')]
+            if len(nomes) != 1:
+                raise ValueError('Envie exatamente um arquivo Excel da base.')
+            # Preserva os bytes recebidos no local padronizado do projeto.
+            arquivo.parent.mkdir(parents=True, exist_ok=True)
+            arquivo.write_bytes(enviados[nomes[0]])
+        df = pd.read_excel(arquivo, sheet_name='information')
+        df.columns = df.columns.str.strip()
+        caracteristicas = pd.read_excel(arquivo, sheet_name='characteristics', header=[0, 1])
+        return arquivo, df, caracteristicas
+
+
+    def identificar_arquivo(arquivo):
+        """Calcula hashes e compara com o checksum publicado no Zenodo."""
+        conteudo = arquivo.read_bytes()
+        md5 = hashlib.md5(conteudo).hexdigest()
+        return {'arquivo': arquivo.name, 'bytes': len(conteudo), 'md5': md5,
+                'sha256': hashlib.sha256(conteudo).hexdigest(),
+                'md5_zenodo': MD5_PUBLICADO, 'md5_coincide': md5 == MD5_PUBLICADO}
+
+    arquivo, df, caracteristicas = carregar_base(ARQUIVO)
+    identidade = identificar_arquivo(arquivo)
+    display(pd.Series(identidade, name='valor').to_frame())
+    if not identidade['md5_coincide']:
+        print('Checksum local registrado; a equipe autorizou prosseguir com esta cópia.')
+
+    ctx.update({
+        'arquivo': arquivo,
+        'caracteristicas': caracteristicas,
+        'df': df,
+        'identidade': identidade,
+    })
+    return ctx
+
+
+def auditar_estrutura(ctx):
+    """2. Estrutura tabular, tipos e vínculo entre abas (FAIR — I)."""
+    # Dependências explícitas das etapas anteriores.
+    caracteristicas = ctx['caracteristicas']
+    df = ctx['df']
+
+    # Atividade do professor — pp. 6, 11, 17–18
+
+    def auditar_abas(df, caracteristicas):
+        """Confere unicidade, correspondência de IDs e coerência do uso do solo."""
+        id_char = caracteristicas.iloc[:, 0]
+        uso_char = caracteristicas.iloc[:, 1]
+        a, b = set(df.ID.dropna()), set(id_char.dropna())
+        # Comparação somente quando cada ID identifica uma linha.
+        divergencias = None
+        if df.ID.is_unique and id_char.is_unique:
+            pares = df[['ID', 'Land use']].merge(pd.DataFrame({'ID': id_char, 'uso_char': uso_char}), on='ID')
+            divergencias = int((pares['Land use'].fillna('').astype(str).str.strip() != pares.uso_char.fillna('').astype(str).str.strip()).sum())
+        return {'linhas_information': len(df), 'colunas_information': df.shape[1],
+                'linhas_characteristics': len(caracteristicas), 'colunas_characteristics': caracteristicas.shape[1],
+                'ID_ausente_information': int(df.ID.isna().sum()), 'ID_ausente_characteristics': int(id_char.isna().sum()),
+                'ID_repetido_information': int(df.ID.duplicated().sum()), 'ID_repetido_characteristics': int(id_char.duplicated().sum()),
+                'ID_so_information': len(a-b), 'ID_so_characteristics': len(b-a), 'uso_solo_divergente': divergencias}
+
+    estrutura = auditar_abas(df, caracteristicas)
+    display(pd.Series(estrutura, name='valor').to_frame())
+    display(df.head(3))
+    display(df.dtypes.to_frame('tipo'))
+
+    ctx.update({
+        'estrutura': estrutura,
+    })
+    return ctx
+
+
+def diagnosticar(ctx):
+    """3. Qualidade: ausências, duplicações e valores inválidos."""
+    # Dependências explícitas das etapas anteriores.
+    alvo = ctx['alvo']
+    df = ctx['df']
+    inf = ctx['inf']
+    num = ctx['num']
+    sup = ctx['sup']
+
+    # Atividade do professor — pp. 6, 11 e 20
+
+    def padronizar_ausencias(df):
+        """Normaliza espaços e marcadores textuais de ausência na cópia."""
+        dados = df.copy()
+        for c in dados.select_dtypes(include=['object', 'string']):
+            s = dados[c].astype('string').str.strip()
+            dados[c] = s.mask(s.str.casefold().isin(['', 'na', 'n/a', 'null', 'nan', 'none', 'not available', 'no data', 'unknown']))
+        return dados
+
+
+    def diagnosticar_qualidade(dados):
+        """Resume tipo, ausências e valores distintos por coluna."""
+        return pd.DataFrame({'tipo': dados.dtypes.astype(str), 'ausentes': dados.isna().sum(),
+                             'ausentes_pct': dados.isna().mean()*100, 'distintos': dados.nunique()})
+
+
+    def converter_numericos(dados, colunas):
+        """Converte números de forma conservadora e conta textos não convertidos."""
+        valores = dados[colunas].apply(pd.to_numeric, errors='coerce').replace([np.inf, -np.inf], np.nan)
+        falhas = (dados[colunas].notna() & valores.isna()).sum().rename('nao_numericos')
+        return valores, falhas
+
+
+    dados = padronizar_ausencias(df)
+    qualidade = diagnosticar_qualidade(dados)
+    valores, falhas = converter_numericos(dados, num + [alvo, 'abundance_corrected', 'CF', 'Latitude', 'Longitude'])
+    qualidade = qualidade.join(falhas)
+    cols_sem_id = dados.columns.drop('ID')
+    duplicatas = dados.loc[dados.duplicated(subset=cols_sem_id, keep=False), ['ID', 'Title', sup, inf, alvo]]
+    print('Duplicatas exatas:', df.duplicated().sum())
+    print('Repetições além da primeira sem ID:', dados.duplicated(subset=cols_sem_id).sum())
+    display(duplicatas)
+    display(qualidade.round(2))
+
+    ctx.update({
+        'dados': dados,
+        'duplicatas': duplicatas,
+        'qualidade': qualidade,
+        'valores': valores,
+    })
+    return ctx
+
+
+def documentar_variaveis(ctx):
+    """4. Alvo, preditores candidatos e dicionário (FAIR — I, R)."""
+    # Dependências explícitas das etapas anteriores.
+    alvo = ctx['alvo']
+    caracteristicas = ctx['caracteristicas']
+    dados = ctx['dados']
+    inf = ctx['inf']
+    metodo = ctx['metodo']
+    qualidade = ctx['qualidade']
+    sup = ctx['sup']
+    valores = ctx['valores']
+
+    # Atividade do professor — pp. 6, 9–11, 17–18 e 20
+
+    def criar_dicionario(dados):
+        """Documenta significado, unidade e papel de cada campo de information."""
+        desc = {
+          'ID': ('Identificador de registro', '—', 'chave'),
+          'Original Land use': ('Uso original do solo', 'categoria', 'metadado'),
+          'Land use': ('Uso harmonizado do solo', 'categoria', 'candidato'),
+          'Sample pretreatment': ('Pré-tratamento da amostra', 'texto', 'candidato'),
+          metodo: ('Identificação e quantificação de MPs', 'texto', 'candidato'),
+          'Matching degree': ('Grau de correspondência analítica', 'confirmar escala', 'auditar; não usar'),
+          'Size min(μm)': ('Limite inferior de tamanho reportado', 'μm', 'candidato condicional'),
+          'Size max(μm)': ('Limite superior de tamanho reportado', 'μm', 'candidato condicional'),
+          'Publication year': ('Ano de publicação', 'ano', 'grupo / diagnóstico'),
+          'Sampling date': ('Data de coleta na precisão original', 'data / texto', 'diagnóstico'),
+          'Author': ('Autor da publicação', 'texto', 'grupo'), 'Title': ('Título da publicação', 'texto', 'grupo'),
+          'Journal': ('Periódico da publicação', 'texto', 'grupo'), 'Location': ('Local de coleta reportado', 'texto', 'diagnóstico'),
+          'Latitude': ('Latitude geográfica', 'graus', 'diagnóstico'), 'Longitude': ('Longitude geográfica', 'graus', 'diagnóstico'),
+          'Layer': ('Identificador/ordem de camada reportada', 'código', 'diagnóstico'),
+          sup: ('Limite superior da amostragem', 'cm', 'candidato'), inf: ('Limite inferior da amostragem', 'cm', 'candidato'),
+          alvo: ('Abundância numérica antes da correção de tamanho', 'itens/kg quando aplicável; auditar', 'alvo exploratório'),
+          'CF': ('Fator de correção pela faixa de tamanho', 'adimensional', 'não usar'),
+          'abundance_corrected': ('Abundância corrigida por faixa de tamanho', 'auditar', 'não usar'),
+          'Size range': ('Intervalos de tamanho observados/reportados', 'texto', 'não usar'),
+          'Dominant size range': ('Faixa dominante de tamanho', 'texto', 'não usar'),
+          'Dominant polymer': ('Polímero dominante', 'categoria', 'não usar'),
+          'Standardized Size Bin': ('Classe de tamanho padronizada', 'categoria', 'não usar'),
+          'Dominant shape': ('Forma dominante', 'categoria', 'não usar'),
+          'SOC/SOM (g/kg)': ('Carbono orgânico ou matéria orgânica', 'g/kg; distinguir SOC/SOM', 'candidato condicional'),
+          'Clay (%)': ('Fração de argila', '%', 'candidato condicional'), 'Silt (%)': ('Fração de silte', '%', 'candidato condicional'),
+          'Sand (%)': ('Fração de areia', '%', 'candidato condicional'), 'pH': ('pH do solo', 'adimensional', 'candidato condicional')}
+        tab = pd.DataFrame.from_dict(desc, orient='index', columns=['descricao', 'unidade', 'papel'])
+        return tab.reindex(dados.columns).join(qualidade[['tipo', 'ausentes_pct']])
+
+
+    dicionario = criar_dicionario(dados)
+    esquema_characteristics = pd.DataFrame([{'grupo': a, 'categoria': b if not str(b).startswith('Unnamed:') else '',
+        'unidade': '%' if i >= 2 else '—', 'papel': 'descrição de partículas; não usar como preditor' if i >= 2 else 'chave/metadado'}
+        for i, (a,b) in enumerate(caracteristicas.columns)])
+    display(dicionario)
+    print('Valores numéricos não negativos:', valores[alvo].ge(0).sum())
+    print('Valores corrigidos não ausentes:', valores['abundance_corrected'].notna().sum())
+
+    ctx.update({
+        'dicionario': dicionario,
+        'esquema_characteristics': esquema_characteristics,
+    })
+    return ctx
+
+
+def agrupar_estudos(ctx):
+    """5. Grupos de estudos, cobertura e dependência."""
+    # Dependências explícitas das etapas anteriores.
+    BIB = ctx['BIB']
+    PASTA = ctx['PASTA']
+    dados = ctx['dados']
+
+    # Atividade do professor — pp. 6, 10–11, 13 e 20
+
+    def normalizar(s):
+        """Normaliza texto bibliográfico sem alterar a referência original."""
+        return s.astype('string').str.casefold().str.strip().str.replace(r'\s+', ' ', regex=True)
+
+
+    def identificar_estudos(dados):
+        """Identifica publicações e gera códigos estáveis a partir da chave ordenada."""
+        refs = dados[BIB].apply(normalizar)
+        ok = refs.notna().all(axis=1)
+        chave = refs.loc[ok].agg(' | '.join, axis=1)
+        mapa = {k: f'E{i:03d}' for i, k in enumerate(sorted(chave.unique()), 1)}
+        return chave.reindex(dados.index).map(mapa), chave.reindex(dados.index)
+
+
+    def salvar_figura(nome):
+        """Salva a figura atual e a apresenta no notebook."""
+        plt.tight_layout(); plt.savefig(PASTA / ('eda_' + nome), dpi=150, bbox_inches='tight'); plt.show(); plt.close()
+
+
+    grupo, chave = identificar_estudos(dados)
+    origens = dados[['ID'] + BIB].assign(grupo=grupo, chave=chave)
+    estudos = origens.groupby('grupo').agg(registros=('ID','size'), titulo=('Title','first'), ano=('Publication year','first'))
+    print('Publicações identificadas:', len(estudos), '| registros sem grupo:', grupo.isna().sum())
+    print('Pares latitude/longitude distintos:', dados[['Latitude','Longitude']].dropna().drop_duplicates().shape[0])
+    locais = dados[['Latitude','Longitude']].assign(grupo=grupo).dropna()
+    compartilhados = locais.groupby(['Latitude','Longitude']).grupo.nunique()
+    print('Pares geográficos associados a mais de uma publicação:', compartilhados.gt(1).sum())
+    display(estudos.nlargest(10, 'registros'))
+    dados['Publication year'].value_counts().sort_index().plot.bar(figsize=(10,3), title='Registros por ano de publicação')
+    plt.ylabel('Registros'); salvar_figura('anos_publicacao.png')
+
+    ctx.update({
+        'estudos': estudos,
+        'grupo': grupo,
+        'origens': origens,
+        'salvar_figura': salvar_figura,
+    })
+    return ctx
+
+
+def analisar_alvo(ctx):
+    """6. Distribuição da abundância e valores extremos."""
+    # Dependências explícitas das etapas anteriores.
+    alvo = ctx['alvo']
+    salvar_figura = ctx['salvar_figura']
+    valores = ctx['valores']
+
+    # Atividade do professor — pp. 6, 11 e 14
+
+    def resumir_alvo(y):
+        """Calcula descritivas e extremos pelo IQR, mantendo zeros válidos."""
+        y = y[y.ge(0)].dropna()
+        q1, q3 = y.quantile([.25, .75])
+        r = y.describe(percentiles=[.25, .5, .75, .95, .99]).to_dict()
+        r.update(zeros=int(y.eq(0).sum()), extremos_IQR=int(((y < q1-1.5*(q3-q1)) | (y > q3+1.5*(q3-q1))).sum()))
+        return pd.Series(r)
+
+
+    y = valores[alvo]
+    y_valido = y[y.ge(0)]
+    resumo_alvo = resumir_alvo(y)
+    display(resumo_alvo.to_frame('valor'))
+    print('Alvos ausentes/não numéricos:', y.isna().sum(), '| negativos:', y.lt(0).sum())
+    plt.figure(figsize=(8,3)); y_valido.hist(bins=40); plt.xlabel('Abundância numérica reportada'); plt.ylabel('Registros'); salvar_figura('alvo_original.png')
+    plt.figure(figsize=(8,3)); np.log1p(y_valido).hist(bins=40); plt.xlabel('log(1 + abundância numérica)'); plt.ylabel('Registros'); salvar_figura('alvo_log_visual.png')
+
+    ctx.update({
+        'resumir_alvo': resumir_alvo,
+        'resumo_alvo': resumo_alvo,
+        'y': y,
+    })
+    return ctx
+
+
+def analisar_profundidade(ctx):
+    """7. Profundidade: definição do recorte e análise de sensibilidade exploratória."""
+    # Dependências explícitas das etapas anteriores.
+    LIMITE = ctx['LIMITE']
+    LIMITES = ctx['LIMITES']
+    ORDEM = ctx['ORDEM']
+    dados = ctx['dados']
+    grupo = ctx['grupo']
+    inf = ctx['inf']
+    salvar_figura = ctx['salvar_figura']
+    sup = ctx['sup']
+    valores = ctx['valores']
+    y = ctx['y']
+
+    # Atividade do professor — pp. 5–6, 10–11, 15 e 21
+
+    def classificar_profundidade(u, l, limite):
+        """Classifica intervalos completos sem confundir amostras de transição."""
+        classe = pd.Series('Sem profundidade', index=u.index, dtype='string')
+        completos = u.notna() & l.notna()
+        validos = completos & u.ge(0) & l.ge(u)
+        classe.loc[completos & ~validos] = 'Intervalo inválido'
+        classe.loc[validos & l.eq(u)] = 'Pontual'
+        intervalo = validos & l.gt(u)
+        classe.loc[intervalo & l.le(limite)] = 'Superficial'
+        classe.loc[intervalo & u.ge(limite)] = 'Profunda'
+        classe.loc[intervalo & u.lt(limite) & l.gt(limite)] = 'Transição'
+        return classe
+
+
+    def resumir_camadas(classe):
+        """Conta registros totais, alvos válidos e publicações em cada camada."""
+        t = pd.DataFrame({'camada': classe, 'alvo_valido': y.ge(0), 'grupo': grupo})
+        r = t.groupby('camada').agg(registros=('alvo_valido','size'), alvos_validos=('alvo_valido','sum'))
+        r['estudos_alvo_valido'] = t[t.alvo_valido].groupby('camada').grupo.nunique()
+        return r.reindex(ORDEM).fillna(0).astype(int)
+
+
+    def comparar_limites():
+        """Avalia tamanhos e número de grupos para diferentes limiares."""
+        linhas = []
+        for limite in LIMITES:
+            c = classificar_profundidade(valores[sup], valores[inf], limite)
+            for camada in ['Superficial', 'Profunda', 'Transição']:
+                m = c.eq(camada) & y.ge(0)
+                linhas.append({'limite_cm': limite, 'camada': camada, 'registros': int(m.sum()), 'estudos': grupo[m].nunique()})
+        return pd.DataFrame(linhas)
+
+
+    camada = classificar_profundidade(valores[sup], valores[inf], LIMITE)
+    camadas = resumir_camadas(camada)
+    limites = comparar_limites()
+    intervalos = dados.assign(alvo_valido=y.ge(0), grupo=grupo).groupby([sup, inf], dropna=False).agg(registros=('ID','size'), alvos_validos=('alvo_valido','sum'), estudos=('grupo','nunique')).sort_values('registros', ascending=False)
+    display(camadas)
+    display(limites.pivot(index='limite_cm', columns='camada', values=['registros','estudos']))
+    display(intervalos.head(15))
+    limites.pivot(index='limite_cm', columns='camada', values='registros').plot(marker='o', figsize=(8,4))
+    plt.xlabel('Limiar (cm)'); plt.ylabel('Registros com alvo numérico válido'); salvar_figura('limiares_registros.png')
+    limites.pivot(index='limite_cm', columns='camada', values='estudos').plot(marker='o', figsize=(8,4))
+    plt.xlabel('Limiar (cm)'); plt.ylabel('Publicações'); salvar_figura('limiares_estudos.png')
+
+    ctx.update({
+        'camada': camada,
+        'camadas': camadas,
+        'classificar_profundidade': classificar_profundidade,
+        'intervalos': intervalos,
+        'limites': limites,
+    })
+    return ctx
+
+
+def analisar_camadas(ctx):
+    """8. Viabilidade ambiental e metodológica por camada."""
+    # Dependências explícitas das etapas anteriores.
+    ORDEM = ctx['ORDEM']
+    camada = ctx['camada']
+    cat = ctx['cat']
+    dados = ctx['dados']
+    estudos = ctx['estudos']
+    grupo = ctx['grupo']
+    metodo = ctx['metodo']
+    num = ctx['num']
+    resumir_alvo = ctx['resumir_alvo']
+    salvar_figura = ctx['salvar_figura']
+    valores = ctx['valores']
+    y = ctx['y']
+
+    # Atividade do professor — pp. 6, 10–11, 15 e 19
+
+    def cobertura_preditores():
+        """Mede completude efetiva dos candidatos por camada e total."""
+        candidatos = valores[num].join(dados[cat])
+        grupos = {'Total': y.ge(0), **{c: camada.eq(c) & y.ge(0) for c in ORDEM[:3]}}
+        return pd.DataFrame({c: candidatos.loc[m].notna().mean()*100 for c,m in grupos.items()})
+
+
+    def tabela_categoria(coluna):
+        """Conta registros com alvo válido por categoria e camada."""
+        return pd.crosstab(dados.loc[y.ge(0), coluna].fillna('Ausente'), camada[y.ge(0)]).reindex(columns=ORDEM[:3], fill_value=0)
+
+
+    completude = cobertura_preditores()
+    uso = tabela_categoria('Land use')
+    metodos = tabela_categoria(metodo)
+    metodos = metodos.sort_values('Profunda', ascending=False)
+    resumo_camadas = pd.DataFrame({c: resumir_alvo(y[camada.eq(c)]) for c in ORDEM[:3]}).T
+    prof = camada.eq('Profunda') & y.ge(0)
+    raso = camada.eq('Superficial') & y.ge(0)
+    estudos_prof = grupo[prof].value_counts().rename('registros_profundos').to_frame().join(estudos[['titulo']])
+    print('Estudos com as duas camadas:', len(set(grupo[prof].dropna()) & set(grupo[raso].dropna())))
+    print('Participação da maior publicação nos registros profundos (%):', round(estudos_prof.registros_profundos.max()/prof.sum()*100, 2))
+    print('Métodos profundos que não aparecem na camada superficial:', len(set(dados.loc[prof, metodo].dropna())-set(dados.loc[raso, metodo].dropna())))
+    display(resumo_camadas.round(2)); display(completude.round(1)); display(uso); display(metodos.head(10)); display(estudos_prof.head(10))
+    completude[['Superficial','Profunda']].plot.barh(figsize=(9,6)); plt.xlabel('Completude efetiva (%)'); salvar_figura('completude_camadas.png')
+    uso.plot.bar(figsize=(9,4)); plt.ylabel('Registros'); salvar_figura('uso_solo_camadas.png')
+    plt.figure(figsize=(7,4)); plt.boxplot([np.log1p(y[camada.eq(c)&y.ge(0)]) for c in ORDEM[:3]], tick_labels=ORDEM[:3]); plt.ylabel('log(1 + abundância numérica)'); salvar_figura('alvo_camadas.png')
+    plt.figure(figsize=(10,4))
+    for c in ORDEM[:3]:
+        m = camada.eq(c) & y.ge(0)
+        plt.scatter(valores.loc[m,'Longitude'], valores.loc[m,'Latitude'], s=6, alpha=.45, label=c)
+    plt.xlabel('Longitude (°)'); plt.ylabel('Latitude (°)'); plt.legend(); plt.xlim(-180,180); plt.ylim(-90,90); salvar_figura('distribuicao_geografica.png')
+
+    ctx.update({
+        'completude': completude,
+        'estudos_prof': estudos_prof,
+        'metodos': metodos,
+        'resumo_camadas': resumo_camadas,
+        'uso': uso,
+    })
+    return ctx
+
+
+def validacao_preliminar(ctx):
+    """9. Protocolo de validação preliminar — sem treinamento."""
+    # Dependências explícitas das etapas anteriores.
+    N_FOLDS = ctx['N_FOLDS']
+    camada = ctx['camada']
+    cat = ctx['cat']
+    dados = ctx['dados']
+    grupo = ctx['grupo']
+    y = ctx['y']
+
+    # Atividade do professor — pp. 10–13, 15, 20–21
+
+    def construir_folds(n_folds=N_FOLDS):
+        """Gera folds externos por estudos profundos e verifica disjunção."""
+        elegivel = y.ge(0) & grupo.notna()
+        p = dados.loc[elegivel & camada.eq('Profunda'), ['ID']].assign(grupo=grupo)
+        if p.grupo.nunique() < n_folds:
+            raise ValueError('Publicações profundas insuficientes para o número de folds configurado.')
+        linhas, auditoria, alocacoes = [], [], []
+        for fold, (_, pos) in enumerate(GroupKFold(n_splits=n_folds).split(p, groups=p.grupo), 1):
+            grupos_teste = set(p.iloc[pos].grupo)
+            teste = elegivel & camada.eq('Profunda') & grupo.isin(grupos_teste)
+            treino_a = elegivel & camada.eq('Superficial') & ~grupo.isin(grupos_teste)
+            treino_b = treino_a | (elegivel & camada.eq('Profunda') & ~grupo.isin(grupos_teste))
+            assert not (set(grupo[treino_b]) & set(grupo[teste]))
+            assert not (treino_b & teste).any() and (treino_a <= treino_b).all()
+            linhas.append({'fold': fold, 'treino_A': int(treino_a.sum()), 'treino_B': int(treino_b.sum()),
+                           'profundos_treino_B': int((treino_b & camada.eq('Profunda')).sum()), 'teste_profundo': int(teste.sum()),
+                           'estudos_treino_A': grupo[treino_a].nunique(), 'estudos_treino_B': grupo[treino_b].nunique(),
+                           'estudos_teste': grupo[teste].nunique()})
+            for nome, m in [('treino_A', treino_a), ('treino_B', treino_b), ('teste', teste)]:
+                alocacoes.append(pd.DataFrame({'ID': dados.loc[m,'ID'], 'grupo': grupo[m], 'fold': fold, 'papel': nome}))
+            for c in cat:
+                desconhecidos = ~dados.loc[teste,c].isin(dados.loc[treino_a,c].dropna()) & dados.loc[teste,c].notna()
+                auditoria.append({'fold': fold, 'atributo': c, 'teste_sem_categoria_no_treino_A': int(desconhecidos.sum()), 'teste_n': int(teste.sum())})
+        alocacoes = pd.concat(alocacoes, ignore_index=True)
+        assert alocacoes.loc[alocacoes.papel.eq('teste'),'ID'].is_unique
+        assert len(alocacoes.loc[alocacoes.papel.eq('teste')]) == len(p)
+        return pd.DataFrame(linhas), pd.DataFrame(auditoria), alocacoes
+
+
+    folds, suporte, alocacoes = construir_folds()
+    display(folds); display(suporte)
+    # Diagnóstico de alternativa com menos folds, sem escolher pelo desempenho.
+    folds_3, suporte_3, _ = construir_folds(3)
+    print('Alternativa com três folds:')
+    display(folds_3)
+
+    ctx.update({
+        'alocacoes': alocacoes,
+        'folds': folds,
+        'folds_3': folds_3,
+        'suporte': suporte,
+    })
+    return ctx
+
+
+def exportar_eda(ctx):
+    """10. Rastreabilidade dos resultados e princípios FAIR."""
+    # Dependências explícitas das etapas anteriores.
+    ARTIGO = ctx['ARTIGO']
+    DOI = ctx['DOI']
+    LIMITE = ctx['LIMITE']
+    LIMITES = ctx['LIMITES']
+    N_FOLDS = ctx['N_FOLDS']
+    PASTA = ctx['PASTA']
+    SEED = ctx['SEED']
+    VERSOES = ctx['VERSOES']
+    alocacoes = ctx['alocacoes']
+    alvo = ctx['alvo']
+    camada = ctx['camada']
+    camadas = ctx['camadas']
+    cat = ctx['cat']
+    completude = ctx['completude']
+    dados = ctx['dados']
+    dicionario = ctx['dicionario']
+    duplicatas = ctx['duplicatas']
+    esquema_characteristics = ctx['esquema_characteristics']
+    estrutura = ctx['estrutura']
+    estudos = ctx['estudos']
+    estudos_prof = ctx['estudos_prof']
+    folds = ctx['folds']
+    folds_3 = ctx['folds_3']
+    grupo = ctx['grupo']
+    identidade = ctx['identidade']
+    intervalos = ctx['intervalos']
+    limites = ctx['limites']
+    metodos = ctx['metodos']
+    num = ctx['num']
+    origens = ctx['origens']
+    qualidade = ctx['qualidade']
+    resumo_alvo = ctx['resumo_alvo']
+    resumo_camadas = ctx['resumo_camadas']
+    suporte = ctx['suporte']
+    uso = ctx['uso']
+    y = ctx['y']
+
+    # Atividade do professor — pp. 6, 17–19 e 24
+
+    def exportar_csv(nome, tabela, indice=False):
+        """Salva tabela em formato aberto, sem modificar a planilha original."""
+        tabela.to_csv(PASTA / f'eda_{nome}.csv', index=indice, encoding='utf-8')
+
+
+    def registrar_metadados():
+        """Documenta proveniência, parâmetros, software e restrições de reuso."""
+        return {'titulo': 'EDA de microplásticos no solo por profundidade', 'disciplina': '219044',
+                'equipe': ['Francisco Dias','Gustavo Pimentel','Tiago Ribeiro'],
+                'fonte': f'https://doi.org/{DOI}', 'preprint': f'https://doi.org/{ARTIGO}', 'versao_publicada': 'v1',
+                'licenca_dados': 'CC BY 4.0', 'licenca_codigo': 'a definir pela equipe',
+                'identidade_arquivo': identidade, 'estrutura': estrutura, 'python': platform.python_version(),
+                'sistema': platform.platform(), 'bibliotecas': VERSOES, 'seed': SEED, 'limite_cm': LIMITE,
+                'limites_exploratorios_cm': LIMITES, 'folds_preliminares': N_FOLDS, 'alvo': alvo,
+                'unidade_alvo': 'itens/kg quando aplicável; unidade por registro a confirmar',
+                'criterios': 'alvo numérico finito e não negativo; intervalo positivo; superfície: inferior <= limiar; profunda: superior >= limiar; cruzamento: transição; grupos por publicação',
+                'preditores_candidatos': num+cat, 'coordenadas': 'somente diagnóstico',
+                'duplicatas': 'sinalizadas, não removidas', 'outliers': 'sinalizados, não removidos',
+                'status': 'EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos'}
+
+
+    def registrar_instrucoes():
+        """Registra o ambiente e o modo de reproduzir os resultados."""
+        (PASTA/'eda_requirements.txt').write_text('\n'.join(f'{k}=={v}' for k,v in VERSOES.items())+'\n', encoding='utf-8')
+        (PASTA/'eda_README.md').write_text(f"""# EDA — microplásticos no solo por profundidade
+
+Fonte: Wu et al. (2026), https://doi.org/{DOI}, v1, CC BY 4.0. Preprint: https://doi.org/{ARTIGO}.
+
+1. Obtenha o Excel no Zenodo ou use o arquivo local documentado em eda_metadados.json. Confira MD5 e SHA-256. O arquivo bruto não está incluído.
+2. Em ambiente local, instale as dependências com `pip install -r requirements.txt` (na raiz do projeto); no Colab, abra o notebook e faça upload do Excel se solicitado.
+3. Execute todas as células em ordem. Os resultados da EDA são salvos em results/ com prefixo eda_.
+4. Consulte eda_dicionario_information.csv, eda_esquema_characteristics.csv e eda_metadados.json para interpretar as tabelas. As regras de classificação estão na seção 7 e os folds na seção 9.
+5. Não interprete valores numéricos como itens/kg sem auditoria de unidade. Os folds são preliminares e não há resultados de regressão. Licença do código e depósito final a definir pela equipe.
+
+CSV UTF-8, JSON e PNG. Os IDs referenciam o arquivo de origem identificado pelos hashes. Citar os autores da base e preprint, além das fontes primárias quando aplicável.
+""", encoding='utf-8')
+
+
+    tabelas = {'qualidade': (qualidade, True), 'dicionario_information': (dicionario, True),
+               'esquema_characteristics': (esquema_characteristics, False), 'duplicatas_candidatas': (duplicatas, False),
+               'estudos': (estudos, True), 'origens': (origens, False), 'resumo_alvo': (resumo_alvo.to_frame('valor'), True),
+               'camadas': (camadas, True), 'limiares': (limites, False), 'intervalos': (intervalos, True),
+               'resumo_camadas': (resumo_camadas, True), 'completude': (completude, True), 'uso_solo': (uso, True),
+               'metodos': (metodos, True), 'estudos_profundos': (estudos_prof, True), 'folds': (folds, False), 'folds_alternativa_3': (folds_3, False),
+               'suporte_categorias': (suporte, False), 'alocacoes_folds': (alocacoes, False),
+               'registro_camadas': (pd.DataFrame({'ID': dados.ID, 'grupo': grupo, 'camada': camada, 'alvo_numerico_valido': y.ge(0)}), False)}
+    for nome, (tabela, indice) in tabelas.items():
+        exportar_csv(nome, tabela, indice)
+    (PASTA/'eda_metadados.json').write_text(json.dumps(registrar_metadados(), ensure_ascii=False, indent=2), encoding='utf-8')
+    registrar_instrucoes()
+    print('Arquivos exportados em:', PASTA)
+    return ctx
+
+
+def concluir_eda(ctx):
+    """11. Checklist de requisitos e decisão sobre a proposta."""
+    # Dependências explícitas das etapas anteriores.
+    LIMITE = ctx['LIMITE']
+    PASTA = ctx['PASTA']
+    camadas = ctx['camadas']
+    dados = ctx['dados']
+    estudos = ctx['estudos']
+    folds = ctx['folds']
+    folds_3 = ctx['folds_3']
+
+    # Atividade do professor — pp. 10, 17–19 e 24
+
+    def concluir_eda():
+        """Resume a viabilidade sem extrapolar conclusões de modelos não treinados."""
+        nprof = int(camadas.loc['Profunda','alvos_validos'])
+        nest = int(camadas.loc['Profunda','estudos_alvo_valido'])
+        return (f'Base: {len(dados)} registros e {len(estudos)} publicações.\n'
+                f'Limiar {LIMITE} cm: {camadas.loc["Superficial","alvos_validos"]} superficiais, '
+                f'{nprof} profundos em {nest} publicações e {camadas.loc["Transição","alvos_validos"]} de transição, com alvo numérico válido.\n'
+                f'Folds profundos: {folds.teste_profundo.min()}–{folds.teste_profundo.max()} registros por teste; '
+                f'{folds.estudos_teste.min()}–{folds.estudos_teste.max()} publicações por teste.\n'
+                f'Alternativa de três folds: {folds_3.estudos_teste.min()}–{folds_3.estudos_teste.max()} publicações por teste.\n'
+                'Viabilidade computacional preliminar: há grupos para validação, mas a concentração em poucos estudos pode distorcer os resultados. Não é prova de suficiência científica.\n'
+                'Prioridades: confirmar arquivo e unidades, auditar dependência e duplicatas, discutir limiar, '
+                'completude e viabilidade com especialista/professor antes de treinar. Nenhum resultado preditivo foi calculado.')
+
+    conclusao = concluir_eda()
+    print(conclusao)
+    (PASTA/'eda_conclusao.txt').write_text(conclusao, encoding='utf-8')
+    print('Pacote:', compactar_resultados(PASTA, eda=True))
+    return ctx
+
+
+def consolidar(ctx):
+    """12. Consolidação da base analítica."""
+    # Dependências explícitas das etapas anteriores.
+    ALVO = ctx['ALVO']
+    ARQUIVO_UNIDADES = ctx['ARQUIVO_UNIDADES']
+    CAT = ctx['CAT']
+    LIMIAR = ctx['LIMIAR']
+    NUM = ctx['NUM']
+    PREDITORES = ctx['PREDITORES']
+    RESULTADOS = ctx['RESULTADOS']
+    classificar_profundidade = ctx['classificar_profundidade']
+    dados = ctx['dados']
+    grupo = ctx['grupo']
+    inf = ctx['inf']
+    sup = ctx['sup']
+    valores = ctx['valores']
+
+    def validar_alvo():
+        """Verifica a coerência da abundância corrigida sem inferir unidades."""
+        a, f, c = (valores[k] for k in ['abundance_numeric', 'CF', ALVO])
+        return a.ge(0) & f.gt(0) & c.ge(0) & np.isclose(c, a*f, rtol=1e-3, atol=0.01)
+
+
+    def verificar_unidades():
+        """Usa auditoria externa por ID se fornecida; não deduz unidades pelo método."""
+        if not ARQUIVO_UNIDADES.exists():
+            return pd.Series(True, index=dados.index), 'operacional: CF válido, unidade não confirmada por ID'
+        u = pd.read_csv(ARQUIVO_UNIDADES, dtype=str)
+        assert {'ID','unidade','fonte'}.issubset(u.columns) and u.ID.is_unique
+        ok = u.unidade.eq('items/kg') & u.fonte.fillna('').str.strip().ne('')
+        return dados.ID.astype(str).isin(u.loc[ok,'ID']), 'items/kg auditados por ID e fonte'
+
+
+    def consolidar_base():
+        """Aplica critérios explícitos e mantém o histórico de cada registro."""
+        classe = classificar_profundidade(valores[sup], valores[inf], LIMIAR)
+        unidade_ok, status = verificar_unidades()
+        auditoria = pd.DataFrame({'ID': dados.ID, 'grupo': grupo, 'camada': classe,
+            'alvo_consistente': validar_alvo(), 'unidade_elegivel': unidade_ok,
+            'duplicata_sem_ID': dados.duplicated(subset=dados.columns.drop('ID'))})
+        elegivel = (auditoria.alvo_consistente & auditoria.unidade_elegivel & grupo.notna()
+                    & classe.isin(['Superficial','Profunda']) & ~auditoria.duplicata_sem_ID)
+        auditoria['incluido'] = elegivel
+        base = dados.loc[elegivel, ['ID']+PREDITORES].copy()
+        base[NUM] = valores.loc[elegivel, NUM]
+        for c in CAT:
+            base[c] = base[c].astype(object).where(base[c].notna(), np.nan)
+        # Tamanhos impossíveis são tratados como ausência, não como exclusão do alvo.
+        invalidos = base[NUM[2]].le(0) | base[NUM[3]].le(0) | base[NUM[3]].lt(base[NUM[2]])
+        base.loc[invalidos, NUM[2:]] = np.nan
+        base[ALVO] = valores.loc[elegivel, ALVO]
+        base['grupo'], base['camada'] = grupo[elegivel], classe[elegivel]
+        return base.reset_index(drop=True), auditoria, status
+
+    base, auditoria_base, status_unidade = consolidar_base()
+    X, Y, G = base[PREDITORES], base[ALVO], base.grupo
+    print('Unidade:', status_unidade)
+    display(base.groupby('camada').agg(registros=('ID','size'), estudos=('grupo','nunique')))
+    display((base.groupby('camada')[PREDITORES].count().div(base.groupby('camada').size(), axis=0)*100).T.round(1))
+    auditoria_base.to_csv(RESULTADOS/'auditoria_base.csv', index=False)
+    base[['ID','grupo','camada']].to_csv(RESULTADOS/'base_analitica_ids.csv', index=False)
+
+    ctx.update({
+        'G': G,
+        'X': X,
+        'Y': Y,
+        'auditoria_base': auditoria_base,
+        'base': base,
+        'status_unidade': status_unidade,
+    })
+    return ctx
+
+
+def definir_folds(ctx):
+    """13. Folds externos e três cenários de treino."""
+    # Dependências explícitas das etapas anteriores.
+    G = ctx['G']
+    K_EXTERNO = ctx['K_EXTERNO']
+    K_INTERNO = ctx['K_INTERNO']
+    RESULTADOS = ctx['RESULTADOS']
+    SEED = ctx['SEED']
+    base = ctx['base']
+
+    # Atividade do professor — pp. 10–13 e 20–21
+
+    def construir_cenarios():
+        """Separa publicações e cria contextos A, B e C reproduzíveis."""
+        profundos = base.index[base.camada.eq('Profunda')].to_numpy()
+        splits, registros = [], []
+        for fold, (_, pos) in enumerate(GroupKFold(K_EXTERNO).split(profundos, groups=G.iloc[profundos]), 1):
+            teste = profundos[pos]
+            livre = ~G.isin(G.iloc[teste])
+            a = base.index[livre & base.camada.eq('Superficial')].to_numpy()
+            d = base.index[livre & base.camada.eq('Profunda')].to_numpy()
+            b = np.sort(np.r_[a, d])
+            rng = np.random.default_rng(SEED + fold)
+            assert len(a) >= len(d) > 0
+            c = np.sort(np.r_[rng.choice(a, len(a)-len(d), replace=False), d])
+            assert len(c) == len(a)
+            for nome, treino in {'A':a, 'B':b, 'C':c}.items():
+                assert not set(G.iloc[treino]) & set(G.iloc[teste])
+                assert G.iloc[treino].nunique() >= K_INTERNO
+                splits.append((fold, nome, treino, teste))
+                for papel, idx in [('treino', treino), ('teste', teste)]:
+                    registros.append(base.iloc[idx][['ID','grupo','camada']].assign(fold=fold, cenario=nome, papel=papel))
+        aloc = pd.concat(registros, ignore_index=True)
+        assert aloc.query("cenario == 'A' and papel == 'teste'").ID.is_unique
+        return splits, aloc
+
+    splits, aloc = construir_cenarios()
+    resumo_folds = aloc.groupby(['fold','cenario','papel']).agg(n=('ID','size'), estudos=('grupo','nunique'), profundos=('camada',lambda s:s.eq('Profunda').sum())).reset_index()
+    display(resumo_folds)
+    aloc.to_csv(RESULTADOS/'folds_ids.csv', index=False)
+    resumo_folds.to_csv(RESULTADOS/'resumo_folds.csv', index=False)
+
+    ctx.update({
+        'aloc': aloc,
+        'resumo_folds': resumo_folds,
+        'splits': splits,
+    })
+    return ctx

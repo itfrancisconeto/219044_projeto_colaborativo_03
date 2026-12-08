@@ -1,0 +1,9 @@
+# Dados de origem e auditoria local: obter conforme README.
+/data/*
+!/data/.gitkeep
+# Cache, ambientes e credenciais locais
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.env
