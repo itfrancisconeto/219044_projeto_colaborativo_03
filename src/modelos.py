@@ -19,6 +19,7 @@ from sklearn.base import BaseEstimator, RegressorMixin
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
 from catboost import CatBoostRegressor
+from .config import configuracao_modelos
 
 
 def preparar_modelos(ctx):
@@ -26,21 +27,20 @@ def preparar_modelos(ctx):
     # Dependências explícitas das etapas anteriores.
     CAT = ctx['CAT']
     NUM = ctx['NUM']
-    N_JOBS = ctx['N_JOBS']
-    SEED = ctx['SEED']
-    TABPFN_ESTIMADORES = ctx['TABPFN_ESTIMADORES']
+    configuracao = configuracao_modelos(ctx)
     TABPFN_THREADS = ctx['TABPFN_THREADS']
 
     class CatBoostCompativel(RegressorMixin, BaseEstimator):
         """Adaptador de API sklearn; preserva o algoritmo CatBoost e seus parâmetros."""
-        def __init__(self, depth=4):
+        def __init__(self, depth=configuracao['CatBoost']['depth_inicial']):
             self.depth = depth
 
         def fit(self, X, y):
             """Ajusta CatBoost usando os parâmetros fixos do experimento."""
-            self.modelo_ = CatBoostRegressor(iterations=100, learning_rate=.08,
-                random_seed=SEED, thread_count=N_JOBS, verbose=False,
-                allow_writing_files=False, depth=self.depth)
+            self.modelo_ = CatBoostRegressor(
+                **configuracao['CatBoost']['parametros'],
+                depth=self.depth
+            )
             self.modelo_.fit(X, y)
             self.n_features_in_ = X.shape[1]
             return self
@@ -49,14 +49,13 @@ def preparar_modelos(ctx):
             """Retorna as previsões do CatBoost ajustado."""
             return self.modelo_.predict(X)
 
-
     def pre_processador():
         """Cria transformações independentes, ajustadas apenas no treino."""
-        numerico = Pipeline([('imputar', SimpleImputer(strategy='median', keep_empty_features=True)),
-                             ('escalar', StandardScaler())])
-        categorico = Pipeline([('imputar', SimpleImputer(strategy='constant', fill_value='__AUSENTE__')),
-                                ('codificar', OneHotEncoder(handle_unknown='ignore', sparse_output=False,
-                                                           min_frequency=5))])
+        pre = configuracao['pre_processamento']
+        numerico = Pipeline([('imputar', SimpleImputer(**pre['imputacao_numerica'])),
+                            ('escalar', StandardScaler())])
+        categorico = Pipeline([('imputar', SimpleImputer(**pre['imputacao_categorica'])),
+                                ('codificar', OneHotEncoder(**pre['codificacao']))])
         return ColumnTransformer([('num',numerico,NUM), ('cat',categorico,CAT)])
 
 
@@ -68,18 +67,19 @@ def preparar_modelos(ctx):
     def pipeline(modelo):
         """Agrupa pré-processamento, regressão e inversão do alvo."""
         reg = TransformedTargetRegressor(regressor=modelo, func=np.log1p,
-                                        inverse_func=inversa_log, check_inverse=False)
+                                        inverse_func=inversa_log,
+                                        **configuracao['pre_processamento']['transformacao_alvo'])
         return Pipeline([('pre',pre_processador()), ('reg',reg)])
 
 
     def modelos_tradicionais():
         """Retorna cinco regressores e duas configurações por busca."""
         return {
-            'RF': (RandomForestRegressor(n_estimators=100, random_state=SEED, n_jobs=N_JOBS), {'min_samples_leaf':[2,8]}),
-            'XGBoost': (XGBRegressor(n_estimators=100, learning_rate=.08, random_state=SEED, n_jobs=N_JOBS), {'max_depth':[3,6]}),
-            'LightGBM': (LGBMRegressor(n_estimators=100, learning_rate=.08, random_state=SEED, n_jobs=N_JOBS, verbosity=-1), {'num_leaves':[15,31]}),
-            'CatBoost': (CatBoostCompativel(), {'depth':[4,6]}),
-            'MLP': (MLPRegressor(max_iter=250, random_state=SEED, early_stopping=False), {'hidden_layer_sizes':[(32,), (64,32)]})}
+            'RF': (RandomForestRegressor(**configuracao['RF']['parametros']), configuracao['RF']['grade']),
+            'XGBoost': (XGBRegressor(**configuracao['XGBoost']['parametros']), configuracao['XGBoost']['grade']),
+            'LightGBM': (LGBMRegressor(**configuracao['LightGBM']['parametros']), configuracao['LightGBM']['grade']),
+            'CatBoost': (CatBoostCompativel(), configuracao['CatBoost']['grade']),
+            'MLP': (MLPRegressor(**configuracao['MLP']['parametros']), configuracao['MLP']['grade'])}
 
 
     def criar_tabpfn():
@@ -87,23 +87,16 @@ def preparar_modelos(ctx):
         import torch
         from tabpfn import TabPFNRegressor
 
-        if version('tabpfn') != '2.0.9':
+        versao_tabpfn = configuracao['TabPFN_v2']['versao']
+        if version('tabpfn') != versao_tabpfn:
             raise RuntimeError(
-                'Instale tabpfn==2.0.9 para reproduzir a versão v2 deste experimento.'
+                f'Instale tabpfn=={versao_tabpfn} para reproduzir a versão v2 deste experimento.'
             )
 
         # Limita o paralelismo do PyTorch.
         torch.set_num_threads(TABPFN_THREADS)
 
-        return TabPFNRegressor(
-            device='cpu',
-            n_estimators=TABPFN_ESTIMADORES,
-            random_state=SEED,
-            ignore_pretraining_limits=False,
-            fit_mode='low_memory',
-            memory_saving_mode=True,
-            n_jobs=1
-        )
+        return TabPFNRegressor(**configuracao['TabPFN_v2']['parametros'])
 
     print('Modelos:', list(modelos_tradicionais()), '+ TabPFN v2 + mediana')
 
@@ -130,7 +123,7 @@ def treinar(ctx):
     modelos_tradicionais = ctx['modelos_tradicionais']
     pipeline = ctx['pipeline']
     splits = ctx['splits']
-    TABPFN_ESTIMADORES = ctx['TABPFN_ESTIMADORES']
+    configuracao = configuracao_modelos(ctx)
     TABPFN_THREADS = ctx['TABPFN_THREADS']
     TABPFN_LOTE = ctx['TABPFN_LOTE']
 
@@ -146,7 +139,7 @@ def treinar(ctx):
     def ajustar_modelo(nome, treino):
         """Busca hiperparâmetros no treino por grupos e retorna modelo ajustado."""
         if nome == 'Mediana':
-            model = DummyRegressor(strategy='median').fit(X.iloc[treino], Y.iloc[treino])
+            model = DummyRegressor(**configuracao['Mediana']['parametros']).fit(X.iloc[treino], Y.iloc[treino])
             return model, {}, 1, np.nan
         if nome == 'TabPFN_v2':
 
@@ -154,14 +147,15 @@ def treinar(ctx):
                 X.iloc[treino], Y.iloc[treino]
             )
 
+            tabpfn = configuracao['TabPFN_v2']['parametros']
             params = {
-                'n_estimators': TABPFN_ESTIMADORES,
-                'fine_tuning': False,
-                'device': 'cpu',
-                'ignore_pretraining_limits': False,
-                'fit_mode': 'low_memory',
-                'memory_saving_mode': True,
-                'n_jobs': 1,
+                'n_estimators': tabpfn['n_estimators'],
+                'fine_tuning': configuracao['TabPFN_v2']['fine_tuning'],
+                'device': tabpfn['device'],
+                'ignore_pretraining_limits': tabpfn['ignore_pretraining_limits'],
+                'fit_mode': tabpfn['fit_mode'],
+                'memory_saving_mode': tabpfn['memory_saving_mode'],
+                'n_jobs': tabpfn['n_jobs'],
                 'threads': TABPFN_THREADS,
                 'lote_predicao': TABPFN_LOTE
             }
@@ -170,7 +164,7 @@ def treinar(ctx):
         estimador, grade = modelos_tradicionais()[nome]
         grade = {'reg__regressor__'+k:v for k,v in grade.items()}
         busca = GridSearchCV(pipeline(estimador), grade, cv=GroupKFold(K_INTERNO),
-                             scoring='neg_mean_absolute_error', n_jobs=1, error_score='raise')
+                            **configuracao['GridSearchCV'])
         busca.fit(X.iloc[treino], Y.iloc[treino], groups=G.iloc[treino])
         return busca.best_estimator_, busca.best_params_, len(busca.cv_results_['params'])*K_INTERNO+1, -busca.best_score_
 

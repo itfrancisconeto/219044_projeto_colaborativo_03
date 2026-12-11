@@ -6,7 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import psutil
 from IPython.display import display
-from .config import compactar_resultados
+from .config import compactar_resultados, configuracao_modelos
 
 
 def resumir(ctx):
@@ -130,6 +130,7 @@ def exportar(ctx):
             import torch
             gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'não disponível'
         except ImportError: gpu = 'não disponível'
+        tabpfn = configuracao_modelos(ctx)['TabPFN_v2']['parametros']
         meta = {'fonte':f'https://doi.org/{DOI}','preprint':f'https://doi.org/{ARTIGO}', 'versao_fonte':'v1',
             'licenca_dados':'CC BY 4.0','licenca_codigo':'pendente', 'arquivo':identidade,
             'alvo':ALVO,'unidade':status_unidade,'limiar_cm':LIMIAR,'preditores':PREDITORES,
@@ -142,14 +143,14 @@ def exportar(ctx):
             'treinamento_profundo': ctx['N_PROFUNDOS'],
             'estrategia_amostragem': 'por publicacao, sem reposicao',
             'tabpfn_solicitado': EXECUTAR_TABPFN,
-            'tabpfn_device': 'cpu',
+            'tabpfn_device': tabpfn['device'],
             'tabpfn_estimadores': ctx['TABPFN_ESTIMADORES'],
             'tabpfn_threads': ctx['TABPFN_THREADS'],
             'tabpfn_lote_predicao': ctx['TABPFN_LOTE'],
-            'tabpfn_ignore_pretraining_limits': False,
-            'tabpfn_fit_mode': 'low_memory',
-            'tabpfn_memory_saving_mode': True,
-            'tabpfn_n_jobs': 1,
+            'tabpfn_ignore_pretraining_limits': tabpfn['ignore_pretraining_limits'],
+            'tabpfn_fit_mode': tabpfn['fit_mode'],
+            'tabpfn_memory_saving_mode': tabpfn['memory_saving_mode'],
+            'tabpfn_n_jobs': tabpfn['n_jobs'],
             'tabpfn_pesos': 'v2 regressor; acesso/licença próprios; sem fine-tuning',
             'busca':'2 configurações x 2 folds internos + refit por baseline','metricas':'MAE, RMSE, R2, MAE_estudo',
             'status':'exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo',

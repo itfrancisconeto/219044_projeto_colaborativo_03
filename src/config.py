@@ -41,6 +41,58 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         ARQUIVO_UNIDADES=raiz/'data'/'unidades_confirmadas.csv')
 
 
+def configuracao_modelos(ctx):
+    """Centraliza os parâmetros explícitos dos modelos e suas grades de busca."""
+    SEED = ctx['SEED']
+    N_JOBS = ctx['N_JOBS']
+
+    return {
+        'Mediana': {
+            'parametros': {'strategy':'median'}
+        },
+        'RF': {
+            'parametros': {'n_estimators':100, 'random_state':SEED, 'n_jobs':N_JOBS},
+            'grade': {'min_samples_leaf':[2,8]}
+        },
+        'XGBoost': {
+            'parametros': {'n_estimators':100, 'learning_rate':.08, 'random_state':SEED, 'n_jobs':N_JOBS},
+            'grade': {'max_depth':[3,6]}
+        },
+        'LightGBM': {
+            'parametros': {'n_estimators':100, 'learning_rate':.08, 'random_state':SEED,
+                           'n_jobs':N_JOBS, 'verbosity':-1},
+            'grade': {'num_leaves':[15,31]}
+        },
+        'CatBoost': {
+            'parametros': {'iterations':100, 'learning_rate':.08, 'random_seed':SEED,
+                           'thread_count':N_JOBS, 'verbose':False, 'allow_writing_files':False},
+            'depth_inicial': 4,
+            'grade': {'depth':[4,6]}
+        },
+        'MLP': {
+            'parametros': {'max_iter':250, 'random_state':SEED, 'early_stopping':False},
+            'grade': {'hidden_layer_sizes':[(32,), (64,32)]}
+        },
+        'TabPFN_v2': {
+            'versao': '2.0.9',
+            'parametros': {'device':'cpu', 'n_estimators':ctx['TABPFN_ESTIMADORES'],
+                           'random_state':SEED, 'ignore_pretraining_limits':False,
+                           'fit_mode':'low_memory', 'memory_saving_mode':True, 'n_jobs':1},
+            # Apenas metadado: o modelo utiliza pesos pré-treinados, sem fine-tuning.
+            'fine_tuning': False
+        },
+        'pre_processamento': {
+            'imputacao_numerica': {'strategy':'median', 'keep_empty_features':True},
+            'imputacao_categorica': {'strategy':'constant', 'fill_value':'__AUSENTE__'},
+            'codificacao': {'handle_unknown':'ignore', 'sparse_output':False, 'min_frequency':5},
+            'transformacao_alvo': {'check_inverse':False}
+        },
+        'GridSearchCV': {
+            'scoring':'neg_mean_absolute_error', 'n_jobs':1, 'error_score':'raise'
+        }
+    }
+
+
 def compactar_resultados(pasta, eda=False):
     """Compacta apenas saídas da etapa escolhida, sem incluir os próprios ZIPs."""
     pasta = Path(pasta)
