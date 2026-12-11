@@ -4,7 +4,7 @@
 **Equipe:** Francisco Dias, Gustavo Pimentel e Tiago Ribeiro  
 **Professor:** Dr. Leonardo Goliatt  
 **Tema:** generalização vertical da predição da abundância de microplásticos no solo  
-**Estado atual (08/12/2026):** 63 avaliações externas concluídas em CPU, incluindo TabPFN v2, sem falhas registradas. Resultados científicos exploratórios.
+**Execução de referência (08/12/2026):** 63 avaliações externas concluídas em CPU, incluindo TabPFN v2, sem falhas registradas, com orçamento reduzido. A nova estratégia de treino integral por cenário e ensemble TabPFN em blocos ainda requer validação em execução completa. Resultados científicos exploratórios.
 
 ## Parte I — Descrição científica e metodológica
 
@@ -79,17 +79,19 @@ Uma publicação pode conter ambas as camadas. O agrupamento bibliográfico não
 
 ### 3. Desenho experimental
 
-Para viabilizar o TabPFN em CPU e manter a comparação justa, todos os modelos compartilham um contexto reduzido de treinamento. A seleção ocorre dentro de cada fold, sem reposição, com semente fixa e prioridade à cobertura das publicações, sem consultar o alvo.
+Todos os modelos recebem o mesmo conjunto elegível de treino por cenário e fold. A e B utilizam todos os registros elegíveis das respectivas camadas. C seleciona superficiais de A sem reposição, com semente fixa e prioridade à cobertura das publicações, sem consultar o alvo. O TabPFN processa esse conjunto em blocos equilibrados e disjuntos de até 500 registros, em sequência, e agrega as previsões na escala original por média aritmética. Não se trata de treinamento incremental nem equivale a um único contexto integral.
 
 | Cenário | Superficiais | Profundas | Total de treino | Finalidade |
 |---|---:|---:|---:|---|
-| A | 375 | 0 | 375 | Generalização vertical — comparação principal |
-| B | 375 | 125 | 500 | Adição de exemplos profundos a A |
-| C | 250 | 125 | 375 | Substituição de superficiais de A, usando os mesmos profundos de B |
+| A | S | 0 | S | Generalização vertical — comparação principal |
+| B | S | D | S + D | Adição de exemplos profundos a A |
+| C | S − D | D | S | Substituição de superficiais de A, usando os mesmos profundos de B |
+
+S e D são os números de superficiais e profundas elegíveis no fold, excluídas as publicações de teste. C exige 0 < D < S.
 
 São utilizados três folds externos por publicação (`GroupKFold`), cada um com 176 registros profundos de teste (9, 13 e 14 publicações, respectivamente). Os mesmos IDs de teste são mantidos em todos os cenários e modelos. Nenhuma publicação de teste participa do treino ou da busca de hiperparâmetros. Os dois folds internos também são agrupados por publicação. Semente: 42.
 
-Os cinco folds exploratórios da EDA não são usados na avaliação final. As alocações efetivas estão em [`folds_ids.csv`](results/folds_ids.csv) e [`resumo_folds.csv`](results/resumo_folds.csv).
+Os cinco folds exploratórios da EDA não são usados na avaliação final. As alocações efetivas de cada execução são gravadas em [`folds_ids.csv`](results/folds_ids.csv) e [`resumo_folds.csv`](results/resumo_folds.csv).
 
 #### Pré-processamento e modelos
 
@@ -103,17 +105,18 @@ O `Pipeline` do scikit-learn utiliza imputação mediana, padronização numéri
 | LightGBM | 100 estimadores; learning rate 0,08; `num_leaves`: 15, 31 |
 | CatBoost | 100 iterações; learning rate 0,08; `depth`: 4, 6 |
 | MLP | Até 250 iterações; `hidden_layer_sizes`: (32,), (64, 32) |
-| TabPFN v2 | 2.0.9; CPU; 1 estimador; sem fine-tuning ou busca |
+| TabPFN v2 | 2.0.9; CPU; 1 estimador por bloco; ensemble por média; sem fine-tuning ou busca |
 
 Os cinco modelos tradicionais utilizam `GridSearchCV` (duas configurações × dois folds internos + refit), com MAE como critério de seleção. O TabPFN utiliza pesos pré-treinados e aprendizado em contexto. Referência: [Hollmann et al. (2025)](https://doi.org/10.1038/s41586-024-08328-6).
 
 #### Configuração computacional
 
-A execução integral anterior do TabPFN, com mais de 4.000 registros e quatro estimadores, foi interrompida pelo Linux por falta de memória (OOM). A configuração atual, centralizada em [`src/config.py`](src/config.py) e [`src/modelos.py`](src/modelos.py), concluiu todas as avaliações em Linux/Docker, Python 3.12.16, oito CPUs lógicas, 19,35 GiB de RAM e 15 GiB de swap, sem GPU:
+A execução integral anterior do TabPFN, com mais de 4.000 registros e quatro estimadores, foi interrompida pelo Linux por falta de memória (OOM). A execução de referência com até 500 registros por cenário concluiu todas as avaliações em Linux/Docker, Python 3.12.16, oito CPUs lógicas, 19,35 GiB de RAM e 15 GiB de swap, sem GPU. A nova estratégia mantém os parâmetros de CPU e limita apenas o contexto individual do TabPFN, centralizado em [`src/config.py`](src/config.py):
 
 | Parâmetro | Valor |
 |---|---|
-| `N_SUPERFICIAIS` / `N_PROFUNDOS` | 375 / 125 |
+| `TABPFN_MAX_REGISTROS` | 500 por bloco |
+| `TABPFN_AGREGACAO` | `mean` |
 | `TABPFN_ESTIMADORES` | 1 |
 | `TABPFN_THREADS` | 2 |
 | `TABPFN_LOTE` | 16 |
@@ -123,7 +126,7 @@ A execução integral anterior do TabPFN, com mais de 4.000 registros e quatro e
 | `memory_saving_mode` | `True` |
 | `n_jobs` (TabPFN) | 1 |
 
-A configuração foi viável no hardware da equipe, não uma garantia universal de memória suficiente. A predição em lotes mantém todos os registros de teste.
+A configuração anterior foi viável no hardware da equipe; a nova estratégia ainda precisa de validação real de tempo e memória. Cada bloco tem seu próprio pipeline, utiliza todos os registros de teste em lotes e é liberado após a predição. O número de blocos, tamanhos e semente são registrados em metricas_folds.csv.
 
 #### Avaliação e interpretação
 
@@ -131,9 +134,9 @@ A métrica principal é MAE; também são calculados RMSE, R², MAE por publica�
 
 São registrados parâmetros, número de ajustes, tempos de ajuste (incluindo busca e refit) e predição, RSS antes/depois (não o pico), previsões, hardware, versões e falhas.
 
-### 4. Resultados e resposta à pergunta de pesquisa
+### 4. Resultados históricos e resposta à pergunta de pesquisa (orçamento reduzido)
 
-A execução de 08/12/2026 concluiu **63 avaliações externas** (7 modelos/referências × 3 cenários × 3 folds), incluindo 9 do TabPFN, com **11.088 previsões** sobre 528 registros profundos distintos e nenhuma falha registrada.
+Com A = 375, B = 500 e C = 375 registros, a execução de 08/12/2026 concluiu **63 avaliações externas** (7 modelos/referências × 3 cenários × 3 folds), incluindo 9 do TabPFN, com **11.088 previsões** sobre 528 registros profundos distintos e nenhuma falha registrada.
 
 MAE médio dos três folds (menor é melhor):
 
@@ -160,7 +163,7 @@ MAE médio dos três folds (menor é melhor):
 
 **Hipótese:** não sustentada nesta configuração. O TabPFN não superou os melhores modelos tradicionais no cenário principal A. Trata-se de uma conclusão descritiva, não de rejeição estatística nem de inferioridade universal do modelo fundacional.
 
-A execução anterior, com contexto integral dos modelos tradicionais e sem resultados do TabPFN, permanece uma comparação complementar no histórico do projeto. As conclusões atuais restringem-se ao orçamento reduzido e não demonstram equivalência com o contexto integral.
+A execução anterior, com contexto integral dos modelos tradicionais e sem resultados do TabPFN, permanece uma comparação complementar no histórico do projeto. As conclusões desta execução histórica restringem-se ao orçamento reduzido e não demonstram equivalência com o contexto integral ou com o ensemble por blocos.
 
 ### 5. Organização, FAIR e pendências
 
@@ -293,7 +296,7 @@ python -m unittest discover -s tests -v
 jupyter notebook --ip=0.0.0.0 --port=8889 --no-browser
 ```
 
-Os quatro testes devem retornar `OK`. Eles verificam configuração, folds e análise com dados artificiais e mocks, sem executar o TabPFN real. A mensagem `I have no name!` para UID numérico não impede a execução.
+Os seis testes devem retornar `OK`. Eles verificam configuração, folds, análise, cobertura e agregação dos blocos e tratamento de falhas com dados artificiais e mocks, sem executar o TabPFN real. A mensagem `I have no name!` para UID numérico não impede a execução.
 
 Mantenha o terminal aberto. Acesse `http://localhost:8889` no navegador e informe o token gerado. No container original da equipe, sem publicação de porta, obtenha o IP interno (Linux com rede bridge acessível):
 
@@ -331,7 +334,7 @@ docker stats projeto-219044
 
 Em outro terminal, `watch -n 1 free -h` acompanha RAM e swap. Se ocorrer encerramento do kernel, investigue o OOM com `sudo dmesg -T | grep -iE 'out of memory|oom|killed process' | tail -20`. O aviso de lentidão do TabPFN em CPU não é uma falha. O encerramento pelo sistema operacional pode não aparecer em `falhas.csv`.
 
-A configuração atual utiliza até 500 registros de treino por cenário. Em hardware insuficiente, `executar_tabpfn=False` permite executar apenas os modelos tradicionais e a mediana com o mesmo desenho reduzido (54 avaliações e 9.504 previsões na base de referência). Nesse caso, a comparação fundacional permanece incompleta. Não aumente o contexto sem validar a viabilidade computacional; se alterar as amostras, repita todos os modelos de forma comparável.
+A configuração atual utiliza até 500 registros por bloco do TabPFN e todos os registros elegíveis de cada cenário para os demais modelos. Em hardware insuficiente, `executar_tabpfn=False` permite executar apenas os modelos tradicionais e a mediana com o novo desenho (54 avaliações e 9.504 previsões esperadas na base de referência). Nesse caso, a comparação fundacional permanece incompleta. Valide o tempo e a memória antes da execução completa; se alterar as amostras, repita todos os modelos de forma comparável.
 
 **Execução alternativa por scripts (Container, na raiz):**
 
@@ -374,7 +377,7 @@ cat results/metadados.json
 cat results/falhas.csv
 ```
 
-Na execução completa de referência, espere 63 avaliações, 11.088 previsões, `tabpfn_solicitado: true` nos metadados e `falhas.csv` apenas com cabeçalho. As contagens podem variar com outra planilha ou auditoria de unidades. O README e as dependências gerados em `results/` não substituem os arquivos da raiz.
+Se a nova execução completar todos os modelos com a mesma base de referência, espere 63 avaliações, 11.088 previsões, `tabpfn_solicitado: true` nos metadados e `falhas.csv` apenas com cabeçalho. As contagens podem variar com outra planilha ou auditoria de unidades. O README e as dependências gerados em `results/` não substituem os arquivos da raiz.
 
 Para encerrar, use `Ctrl+C` no terminal do Jupyter, confirme se solicitado e saia do shell (`exit`). Se não houver outras tarefas, execute `docker stop projeto-219044` no Linux. Para retomar, `docker start projeto-219044` e repita o acesso da seção 8.
 

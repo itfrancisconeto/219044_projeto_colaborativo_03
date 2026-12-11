@@ -139,9 +139,17 @@ def exportar(ctx):
             'python':platform.python_version(),'sistema':platform.platform(),'cpu':platform.processor(),
             'cpu_logicos':os.cpu_count(),'ram_GiB':psutil.virtual_memory().total/2**30,'gpu_disponivel_no_ambiente':gpu,'dispositivo_experimentos':'cpu',
             'bibliotecas': libs,
-            'treinamento_superficial': ctx['N_SUPERFICIAIS'],
-            'treinamento_profundo': ctx['N_PROFUNDOS'],
-            'estrategia_amostragem': 'por publicacao, sem reposicao',
+            'treinamento_por_fold': [
+                {'fold':int(r.fold), 'cenario':r.cenario, 'superficiais':int(r.n-r.profundos),
+                 'profundos':int(r.profundos), 'total':int(r.n)}
+                for r in ctx['resumo_folds'].query("papel == 'treino'").itertuples(index=False)
+            ],
+            'estrategia_amostragem': 'A/B integrais por camada; C amostra superficiais por publicacao, sem reposicao',
+            'tabpfn_max_registros_por_bloco': ctx['TABPFN_MAX_REGISTROS'],
+            'tabpfn_agregacao': ctx['TABPFN_AGREGACAO'],
+            'tabpfn_particionamento': 'permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos',
+            'tabpfn_escala_agregacao': 'original, apos inversao do alvo',
+            'tabpfn_tempos': 'soma dos ajustes e das predicoes por bloco; exclui coleta de lixo',
             'tabpfn_solicitado': EXECUTAR_TABPFN,
             'tabpfn_device': tabpfn['device'],
             'tabpfn_estimadores': ctx['TABPFN_ESTIMADORES'],
@@ -162,7 +170,7 @@ def exportar(ctx):
         dic.to_csv(RESULTADOS/'dicionario.csv')
         (RESULTADOS/'README.md').write_text(f"""# Experimentos de generalização vertical — 219044
 Fonte: Wu et al. (2026), https://doi.org/{DOI}, CC BY 4.0; preprint https://doi.org/{ARTIGO}. Atribuir autores e fontes primárias. Excel bruto não incluído.
-Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. O contexto de treinamento é limitado por um orçamento computacional comum a todos os modelos, com amostragem reproduzível por publicação. O TabPFN utiliza CPU, economia de memória e predição em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
+Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. Os modelos recebem os mesmos registros elegíveis de cada cenário. O TabPFN divide o treino em blocos disjuntos, processa cada bloco sequencialmente em CPU e combina as previsões pela média na escala original. A predição continua em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
 O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §12. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; não se exige igualdade com o arquivo oficial para esta execução autorizada.
 A/B/C e divisão por publicações: §13. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
 """,encoding='utf-8')

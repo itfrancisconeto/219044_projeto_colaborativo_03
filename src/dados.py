@@ -695,8 +695,6 @@ def definir_folds(ctx):
     RESULTADOS = ctx['RESULTADOS']
     SEED = ctx['SEED']
     base = ctx['base']
-    N_SUPERFICIAIS = ctx['N_SUPERFICIAIS']
-    N_PROFUNDOS = ctx['N_PROFUNDOS']
 
     def amostrar_por_estudo(indices, n, rng):
         """Seleciona registros sem reposição, priorizando
@@ -752,30 +750,27 @@ def definir_folds(ctx):
             rng = np.random.default_rng(SEED + fold)
 
             # Cenário A: treinamento exclusivamente superficial.
-            a = amostrar_por_estudo(
-                superficiais, N_SUPERFICIAIS, rng
-            )
+            a = np.sort(superficiais)
 
             # Amostras profundas compartilhadas por B e C.
-            d = amostrar_por_estudo(
-                profundos_treino, N_PROFUNDOS, rng
-            )
+            d = np.sort(profundos_treino)
 
             # Cenário B: adiciona amostras profundas ao cenário A.
             b = np.sort(np.r_[a, d])
 
             # Cenário C: substitui parte das superficiais por profundas,
             # preservando a quantidade de registros do cenário A.
+            if not 0 < len(d) < len(a):
+                raise ValueError(f'Fold {fold}: cenário C exige menos profundas que superficiais, e pelo menos uma profunda.')
             c_superficiais = amostrar_por_estudo(
-                a, N_SUPERFICIAIS - N_PROFUNDOS, rng
+                a, len(a) - len(d), rng
             )
 
             c = np.sort(np.r_[c_superficiais, d])
 
             # Verifica os invariantes do desenho experimental.
             assert len(c) == len(a)
-            assert len(b) == N_SUPERFICIAIS + N_PROFUNDOS
-            assert len(b) <= 1000
+            assert len(b) == len(a) + len(d)
             for nome, treino in {'A':a, 'B':b, 'C':c}.items():
                 assert not set(G.iloc[treino]) & set(G.iloc[teste])
                 assert G.iloc[treino].nunique() >= K_INTERNO

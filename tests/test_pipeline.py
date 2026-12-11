@@ -1,5 +1,6 @@
 """Verificações de configuração e invariantes do protocolo, sem resultados científicos."""
 import os
+import json
 os.environ.setdefault('MPLBACKEND', 'Agg')
 import sys
 from tempfile import TemporaryDirectory
@@ -29,6 +30,8 @@ class TestePipeline(TestCase):
         self.assertEqual(len(c['PREDITORES']), 7)
         self.assertNotIn('Latitude', c['PREDITORES'])
         self.assertTrue(c['EXECUTAR_TABPFN'])
+        self.assertEqual(c['TABPFN_MAX_REGISTROS'], 500)
+        self.assertEqual(c['TABPFN_AGREGACAO'], 'mean')
 
     def test_folds_e_cenarios(self):
         """Os testes são idênticos e não compartilham publicações com o treino."""
@@ -37,9 +40,7 @@ class TestePipeline(TestCase):
             for g in range(6) for i,camada in enumerate(['Superficial','Superficial','Profunda'])])
         c.update(
             base=base,
-            G=base.grupo,
-            N_SUPERFICIAIS=6,
-            N_PROFUNDOS=2
+            G=base.grupo
         )
 
         dados.definir_folds(c)
@@ -48,9 +49,15 @@ class TestePipeline(TestCase):
             a,b,k = [ss[s][0] for s in 'ABC']
             t = ss['A'][1]
             self.assertEqual(len(a),len(k))
-            self.assertEqual(len(a), 6)
-            self.assertEqual(len(b), 8)
-            self.assertEqual(len(k), 6)
+            livre = ~base.grupo.isin(base.iloc[t].grupo)
+            superficiais = base.index[livre & base.camada.eq('Superficial')]
+            profundos = base.index[livre & base.camada.eq('Profunda')]
+            self.assertEqual(set(a), set(superficiais))
+            self.assertEqual(set(b), set(superficiais) | set(profundos))
+            self.assertEqual(set(k) & set(profundos), set(profundos))
+            self.assertEqual(len(a), 8)
+            self.assertEqual(len(b), 12)
+            self.assertEqual(len(k), 8)
             self.assertTrue(set(a).issubset(b))
             self.assertTrue(set(k).issubset(b))
             self.assertTrue(base.iloc[a].camada.eq('Superficial').all())
@@ -85,6 +92,63 @@ class TestePipeline(TestCase):
             memory_saving_mode=True,
             n_jobs=1
         )
+
+    def test_tabpfn_blocos(self):
+        """Verifica cobertura, limite, agregação, integração e ausência de vazamento."""
+        c = self.ctx
+        treino = np.arange(1201)
+        teste = np.arange(1201, 1234)
+        base = pd.DataFrame({'ID':np.arange(1234), 'grupo':np.r_[np.zeros(1201),np.ones(33)],
+                             c['ALVO']:np.arange(1234, dtype=float)})
+        X = base[['ID']]
+        Y = base[c['ALVO']]
+        vistos, lotes = [], []
+
+        class ModeloSimulado:
+            def fit(self, x, y):
+                vistos.append(x.index.to_numpy().copy())
+                self.valor = float(y.mean())
+                return self
+
+            def predict(self, x):
+                lotes.append(x.index.to_numpy().copy())
+                return np.full(len(x), self.valor)
+
+        c.update(X=X, Y=Y, G=base.grupo, base=base, splits=[(1,'A',treino,teste)],
+                 pipeline=lambda modelo:modelo, criar_tabpfn=ModeloSimulado,
+                 modelos_tradicionais=lambda:{})
+        modelos.treinar(c)
+        self.assertEqual(len(vistos), 3)
+        self.assertLessEqual(max(map(len,vistos)), 500)
+        np.testing.assert_array_equal(np.sort(np.concatenate(vistos)), treino)
+        for i in range(0,len(lotes),3):
+            np.testing.assert_array_equal(np.concatenate(lotes[i:i+3]), teste)
+        self.assertLessEqual(max(map(len,lotes)), 16)
+        p = c['previsoes'].query("modelo == 'TabPFN_v2'")
+        esperado = np.mean([Y.iloc[b].mean() for b in vistos])
+        np.testing.assert_allclose(p.previsto, esperado)
+        m = c['metricas'].query("modelo == 'TabPFN_v2'").iloc[0]
+        self.assertEqual((m.n_treino,m.n_teste,m.ajustes), (1201,33,3))
+        self.assertEqual(json.loads(m.parametros)['tamanhos_blocos'], [401,400,400])
+        self.assertTrue(c['falhas_modelo'].empty)
+        anteriores = [v.copy() for v in vistos]
+        vistos.clear()
+        modelos.prever_tabpfn_blocos(c, treino, teste, 1)
+        for a,b in zip(anteriores,vistos):
+            np.testing.assert_array_equal(a,b)
+
+    def test_tabpfn_bloco_com_falha(self):
+        """Uma falha invalida o ensemble, sem agregar blocos parciais."""
+        c = self.ctx
+        c.update(X=pd.DataFrame({'x':np.arange(4)}), Y=pd.Series(np.arange(4)),
+                 TABPFN_MAX_REGISTROS=2, pipeline=lambda modelo:modelo)
+        primeiro = Mock()
+        primeiro.predict.return_value = np.array([1.])
+        segundo = Mock()
+        segundo.fit.side_effect = RuntimeError('falha simulada')
+        c['criar_tabpfn'] = Mock(side_effect=[primeiro, segundo])
+        with self.assertRaisesRegex(RuntimeError, 'falha simulada'):
+            modelos.prever_tabpfn_blocos(c, np.arange(3), np.array([3]), 1)
 
     def test_analise_e_pacotes(self):
         """Confere resumo, diferenças pareadas e separação dos arquivos FAIR."""

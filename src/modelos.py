@@ -1,11 +1,14 @@
 """Modelos, validação e interpretação (seções 14–15 e 17)."""
 import json, gc
+from contextlib import nullcontext
+from html import escape
+import warnings
 from time import perf_counter
 from importlib.metadata import version
 import pandas as pd
 import numpy as np
 import psutil
-from IPython.display import display
+from IPython.display import display, HTML
 from sklearn.model_selection import GridSearchCV, GroupKFold
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.pipeline import Pipeline
@@ -108,7 +111,50 @@ def preparar_modelos(ctx):
     return ctx
 
 
-def treinar(ctx):
+def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
+    """Ajusta contextos disjuntos em CPU e combina previsões na escala original."""
+    X, Y = ctx['X'], ctx['Y']
+    max_registros = ctx['TABPFN_MAX_REGISTROS']
+    lote = ctx['TABPFN_LOTE']
+    if max_registros < 1 or lote < 1 or not len(treino) or not len(teste):
+        raise ValueError('Contexto, lote ou conjunto de registros inválido.')
+    if ctx['TABPFN_AGREGACAO'] != 'mean':
+        raise ValueError('Agregação TabPFN não suportada.')
+    rng = np.random.default_rng(ctx['SEED'] + fold)
+    n_blocos = (len(treino) + max_registros - 1) // max_registros
+    blocos = np.array_split(rng.permutation(treino), n_blocos)
+    soma = np.zeros(len(teste), dtype=float)
+    tempo_treino = tempo_pred = 0.
+
+    for i, bloco in enumerate(blocos):
+        if progresso is not None:
+            progresso(i, n_blocos)
+        model = None
+        try:
+            t = perf_counter()
+            model = ctx['pipeline'](ctx['criar_tabpfn']())
+            model.fit(X.iloc[bloco], Y.iloc[bloco])
+            tempo_treino += perf_counter() - t
+
+            t = perf_counter()
+            pred = np.concatenate([
+                model.predict(X.iloc[teste[i:i + lote]])
+                for i in range(0, len(teste), lote)
+            ])
+            if pred.shape != soma.shape or not np.isfinite(pred).all():
+                raise ValueError('Previsões inválidas em um bloco do TabPFN.')
+            soma += pred
+            tempo_pred += perf_counter() - t
+        finally:
+            del model
+            gc.collect()
+        if progresso is not None:
+            progresso(i+1, n_blocos)
+
+    return soma / n_blocos, [len(b) for b in blocos], tempo_treino, tempo_pred
+
+
+def treinar(ctx, progresso=False):
     """15. Treinamento e avaliação externa."""
     # Dependências explícitas das etapas anteriores.
     ALVO = ctx['ALVO']
@@ -119,7 +165,6 @@ def treinar(ctx):
     X = ctx['X']
     Y = ctx['Y']
     base = ctx['base']
-    criar_tabpfn = ctx['criar_tabpfn']
     modelos_tradicionais = ctx['modelos_tradicionais']
     pipeline = ctx['pipeline']
     splits = ctx['splits']
@@ -141,12 +186,21 @@ def treinar(ctx):
         if nome == 'Mediana':
             model = DummyRegressor(**configuracao['Mediana']['parametros']).fit(X.iloc[treino], Y.iloc[treino])
             return model, {}, 1, np.nan
+        estimador, grade = modelos_tradicionais()[nome]
+        grade = {'reg__regressor__'+k:v for k,v in grade.items()}
+        busca = GridSearchCV(pipeline(estimador), grade, cv=GroupKFold(K_INTERNO),
+                             **configuracao['GridSearchCV'])
+        busca.fit(X.iloc[treino], Y.iloc[treino], groups=G.iloc[treino])
+        return busca.best_estimator_, busca.best_params_, len(busca.cv_results_['params'])*K_INTERNO+1, -busca.best_score_
+
+
+    def executar_ajuste(fold, cenario, nome, treino, teste, progresso_blocos=None):
+        """Treina e avalia uma combinação, guardando tempo, memória e previsões."""
+        rss = psutil.Process().memory_info().rss/2**20
         if nome == 'TabPFN_v2':
-
-            model = pipeline(criar_tabpfn()).fit(
-                X.iloc[treino], Y.iloc[treino]
-            )
-
+            pred, tamanhos, tempo_treino, tempo_pred = prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=progresso_blocos)
+            model = None
+            n_ajustes, mae_cv = len(tamanhos), np.nan
             tabpfn = configuracao['TabPFN_v2']['parametros']
             params = {
                 'n_estimators': tabpfn['n_estimators'],
@@ -157,39 +211,21 @@ def treinar(ctx):
                 'memory_saving_mode': tabpfn['memory_saving_mode'],
                 'n_jobs': tabpfn['n_jobs'],
                 'threads': TABPFN_THREADS,
-                'lote_predicao': TABPFN_LOTE
+                'lote_predicao': TABPFN_LOTE,
+                'max_registros_por_bloco': ctx['TABPFN_MAX_REGISTROS'],
+                'agregacao': ctx['TABPFN_AGREGACAO'],
+                'n_blocos': n_ajustes,
+                'tamanhos_blocos': tamanhos,
+                'seed_blocos': ctx['SEED'] + fold
             }
-
-            return model, params, 1, np.nan
-        estimador, grade = modelos_tradicionais()[nome]
-        grade = {'reg__regressor__'+k:v for k,v in grade.items()}
-        busca = GridSearchCV(pipeline(estimador), grade, cv=GroupKFold(K_INTERNO),
-                            **configuracao['GridSearchCV'])
-        busca.fit(X.iloc[treino], Y.iloc[treino], groups=G.iloc[treino])
-        return busca.best_estimator_, busca.best_params_, len(busca.cv_results_['params'])*K_INTERNO+1, -busca.best_score_
-
-
-    def executar_ajuste(fold, cenario, nome, treino, teste):
-        """Treina e avalia uma combinação, guardando tempo, memória e previsões."""
-        rss = psutil.Process().memory_info().rss/2**20
-        t = perf_counter()
-        model, params, n_ajustes, mae_cv = ajustar_modelo(nome, treino)
-        tempo_treino = perf_counter()-t
-        t = perf_counter()
-
-        if nome == 'TabPFN_v2':
-
-            # Processa pequenos lotes para reduzir o uso de RAM.
-            pred = np.concatenate([
-                model.predict(X.iloc[teste[i:i + TABPFN_LOTE]])
-                for i in range(0, len(teste), TABPFN_LOTE)
-            ])
-
         else:
-
+            t = perf_counter()
+            model, params, n_ajustes, mae_cv = ajustar_modelo(nome, treino)
+            tempo_treino = perf_counter() - t
+            t = perf_counter()
             pred = model.predict(X.iloc[teste])
+            tempo_pred = perf_counter() - t
 
-        tempo_pred = perf_counter() - t
         assert np.isfinite(pred).all()
         info = {'fold':fold, 'cenario':cenario, 'modelo':nome,'n_treino':len(treino),'n_teste':len(teste),
                 'ajustes':n_ajustes, 'MAE_cv_interno':mae_cv, 'tempo_treino_s':tempo_treino,'tempo_pred_s':tempo_pred,
@@ -204,18 +240,67 @@ def treinar(ctx):
         """Executa cenários e mantém registro de erros, sem fabricar resultados."""
         metricas, previsoes, falhas_modelo, interpretaveis = [], [], [], {}
         nomes = ['Mediana']+list(modelos_tradicionais())+(['TabPFN_v2'] if EXECUTAR_TABPFN else [])
+        total = len(splits)
+        estado = {nome: {'ok':0, 'falhas':0, 'mae':None, 'avisos':set(), 'erro':None}
+                  for nome in nomes}
+        painel = None
+
+        def atualizar(ativo=None, fold=None, cenario=None, blocos=None):
+            nonlocal painel
+            if not progresso:
+                return
+            feitos = sum(e['ok']+e['falhas'] for e in estado.values())
+            falhas = sum(e['falhas'] for e in estado.values())
+            def barra(n, maximo):
+                return f'<progress value="{n}" max="{max(1,maximo)}" style="width:100%"></progress>'
+            titulo = f'Fold {fold} — Cenário {cenario}' if ativo else 'Progresso dos experimentos'
+            linhas = [f'<b>{escape(titulo)}</b>',
+                      f'<p>Geral: {feitos}/{total*len(nomes)} avaliações processadas · {falhas} falhas</p>',
+                      barra(feitos,total*len(nomes))]
+            for nome, e in estado.items():
+                n = e['ok']+e['falhas']
+                status = 'Em execução' if ativo == nome else ('Finalizado' if n == total else 'Aguardando')
+                mae = '' if e['mae'] is None else f' · Último MAE: {e["mae"]:.2f}'
+                linhas += [f'<p style="margin-bottom:0"><b>{escape(nome)}</b> — {status} · {e["ok"]}/{total} concluídas · {e["falhas"]} falhas{mae}</p>', barra(n,total)]
+                if ativo == nome and blocos is not None:
+                    feitos_b, total_b = blocos
+                    linhas += [f'<div>Blocos TabPFN concluídos: {feitos_b}/{total_b}</div>', barra(feitos_b,total_b)]
+                if e['erro'] is not None:
+                    linhas.append(f'<div>Última falha: {escape(e["erro"])}</div>')
+                if e['avisos']:
+                    msgs = ''.join(f'<li>{escape(msg)}</li>' for msg in sorted(e['avisos']))
+                    linhas.append(f'<details><summary>{len(e["avisos"])} aviso(s) distinto(s)</summary><ul>{msgs}</ul></details>')
+            html = HTML('<div style="max-width:850px">'+''.join(linhas)+'</div>')
+            if painel is None:
+                painel = display(html, display_id=True)
+            else:
+                painel.update(html)
+
+        atualizar()
         for fold, cenario, treino, teste in splits:
             for nome in nomes:
-                try:
-                    model, info, pred = executar_ajuste(fold,cenario,nome,treino,teste)
-                    metricas.append(info); previsoes.append(pred)
-                    if nome == 'RF' and cenario in ['A','B']:
-                        interpretaveis[(fold,cenario,nome)] = (model,treino,teste)
-                    print(f'{fold} {cenario} {nome}: MAE={info["MAE"]:.2f}', flush=True)
-                    del model; gc.collect()
-                except Exception as erro:
-                    falhas_modelo.append({'fold':fold,'cenario':cenario,'modelo':nome,'erro':str(erro)})
-                    print(f'{fold} {cenario} {nome}: FALHA — {erro}',flush=True)
+                atualizar(nome, fold, cenario)
+                e = estado[nome]
+                callback = (lambda feitos, total_b: atualizar(nome, fold, cenario, (feitos, total_b))) if progresso else None
+                with (warnings.catch_warnings(record=True) if progresso else nullcontext([])) as avisos:
+                    try:
+                        model, info, pred = executar_ajuste(fold,cenario,nome,treino,teste,callback)
+                        metricas.append(info); previsoes.append(pred)
+                        if nome == 'RF' and cenario in ['A','B']:
+                            interpretaveis[(fold,cenario,nome)] = (model,treino,teste)
+                        e['ok'] += 1
+                        e['mae'] = info['MAE']
+                        if not progresso:
+                            print(f'{fold} {cenario} {nome}: MAE={info["MAE"]:.2f}', flush=True)
+                        del model; gc.collect()
+                    except Exception as erro:
+                        falhas_modelo.append({'fold':fold,'cenario':cenario,'modelo':nome,'erro':str(erro)})
+                        e['falhas'] += 1
+                        e['erro'] = str(erro)
+                        if not progresso:
+                            print(f'{fold} {cenario} {nome}: FALHA — {erro}',flush=True)
+                e['avisos'].update(f'{a.category.__name__}: {a.message} ({a.filename}:{a.lineno})' for a in avisos)
+                atualizar()
                 pd.DataFrame(metricas).to_csv(RESULTADOS/'metricas_folds.csv',index=False)
                 if previsoes: pd.concat(previsoes,ignore_index=True).to_csv(RESULTADOS/'previsoes.csv',index=False)
                 pd.DataFrame(falhas_modelo,columns=['fold','cenario','modelo','erro']).to_csv(RESULTADOS/'falhas.csv',index=False)
