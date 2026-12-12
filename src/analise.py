@@ -150,6 +150,7 @@ def exportar(ctx):
             'tabpfn_particionamento': 'permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos',
             'tabpfn_escala_agregacao': 'original, apos inversao do alvo',
             'tabpfn_tempos': 'soma dos ajustes e das predicoes por bloco; exclui coleta de lixo',
+            'modelos_ativos': ctx['MODELOS_ATIVOS'],
             'tabpfn_solicitado': EXECUTAR_TABPFN,
             'tabpfn_device': tabpfn['device'],
             'tabpfn_estimadores': ctx['TABPFN_ESTIMADORES'],

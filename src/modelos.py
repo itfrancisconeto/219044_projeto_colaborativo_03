@@ -240,6 +240,10 @@ def treinar(ctx, progresso=False):
         """Executa cenários e mantém registro de erros, sem fabricar resultados."""
         metricas, previsoes, falhas_modelo, interpretaveis = [], [], [], {}
         nomes = ['Mediana']+list(modelos_tradicionais())+(['TabPFN_v2'] if EXECUTAR_TABPFN else [])
+        nomes = [nome for nome in nomes if ctx['MODELOS_ATIVOS'][nome]]
+
+        if not nomes:
+            raise ValueError('Nenhum modelo habilitado em MODELOS_ATIVOS.')
         total = len(splits)
         estado = {nome: {'ok':0, 'falhas':0, 'mae':None, 'avisos':set(), 'erro':None}
                   for nome in nomes}
@@ -366,7 +370,15 @@ def interpretar(ctx):
     for (fold,cenario,nome),(model,treino,teste) in interpretaveis.items():
         imp.extend(importancia_agrupada(model,teste,fold,cenario))
         sens.extend(sensibilidade_profundidade(model,teste,fold,cenario))
-    imp, sens = pd.DataFrame(imp),pd.DataFrame(sens)
+    imp = pd.DataFrame(imp, columns=[
+        'fold', 'cenario', 'modelo', 'atributo',
+        'repeticao', 'delta_MAE'
+    ])
+
+    sens = pd.DataFrame(sens, columns=[
+        'fold', 'cenario', 'modelo', 'superior_cm',
+        'inferior_cm', 'n', 'mediana_prevista'
+    ])
     imp.to_csv(RESULTADOS/'importancia_permutacao.csv',index=False)
     sens.to_csv(RESULTADOS/'sensibilidade_profundidade.csv',index=False)
     if not imp.empty: display(imp.groupby(['cenario','atributo']).delta_MAE.mean().unstack(0).round(2))

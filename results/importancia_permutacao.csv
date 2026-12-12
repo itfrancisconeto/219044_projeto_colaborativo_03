@@ -9,18 +9,18 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 1,A,RF,Land use,2,93.2727551580465
 1,A,RF,Land use,3,76.56112188872066
 1,A,RF,Sample pretreatment,1,0.22503874937501678
-1,A,RF,Sample pretreatment,2,0.1796500237105647
+1,A,RF,Sample pretreatment,2,0.1796500237123837
 1,A,RF,Sample pretreatment,3,0.23865698896588583
 1,A,RF,Identification and Quantification of MPs,1,292.37329496663006
 1,A,RF,Identification and Quantification of MPs,2,281.80838778364887
 1,A,RF,Identification and Quantification of MPs,3,-296.36187184959454
-1,B,RF,profundidade,1,-13.289275081069718
+1,B,RF,profundidade,1,-13.289275081067899
 1,B,RF,profundidade,2,-18.016637764703773
 1,B,RF,profundidade,3,-0.19530776031024288
 1,B,RF,faixa_tamanho,1,47.42592158234038
-1,B,RF,faixa_tamanho,2,159.92727191414997
+1,B,RF,faixa_tamanho,2,159.9272719141536
 1,B,RF,faixa_tamanho,3,114.57978528682179
-1,B,RF,Land use,1,9.055371338909026
+1,B,RF,Land use,1,9.055371338912664
 1,B,RF,Land use,2,29.215410589395105
 1,B,RF,Land use,3,22.148227055822645
 1,B,RF,Sample pretreatment,1,3.45147274520059
@@ -60,20 +60,20 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 2,B,RF,Identification and Quantification of MPs,2,-551.9856480258168
 2,B,RF,Identification and Quantification of MPs,3,-515.9190734012009
 3,A,RF,profundidade,1,-2.7284841053187847e-12
-3,A,RF,profundidade,2,0.0
+3,A,RF,profundidade,2,-2.7284841053187847e-12
 3,A,RF,profundidade,3,-2.7284841053187847e-12
-3,A,RF,faixa_tamanho,1,-412.7759911735666
-3,A,RF,faixa_tamanho,2,-754.4330183915545
-3,A,RF,faixa_tamanho,3,-844.4304309922982
-3,A,RF,Land use,1,23.486951720396064
-3,A,RF,Land use,2,17.528756138157405
-3,A,RF,Land use,3,10.361725549976654
+3,A,RF,faixa_tamanho,1,-412.77599117357113
+3,A,RF,faixa_tamanho,2,-754.4330183915563
+3,A,RF,faixa_tamanho,3,-844.4304309923009
+3,A,RF,Land use,1,23.486951720393336
+3,A,RF,Land use,2,17.528756138151948
+3,A,RF,Land use,3,10.361725549975745
 3,A,RF,Sample pretreatment,1,24.17003018980631
-3,A,RF,Sample pretreatment,2,18.18586490926009
-3,A,RF,Sample pretreatment,3,8.498550162895299
-3,A,RF,Identification and Quantification of MPs,1,-322.5345678234835
-3,A,RF,Identification and Quantification of MPs,2,253.10884573819567
-3,A,RF,Identification and Quantification of MPs,3,-20.011571276089853
+3,A,RF,Sample pretreatment,2,18.18586490925736
+3,A,RF,Sample pretreatment,3,8.49855016289257
+3,A,RF,Identification and Quantification of MPs,1,-322.5345678234862
+3,A,RF,Identification and Quantification of MPs,2,253.1088457381902
+3,A,RF,Identification and Quantification of MPs,3,-20.01157127609258
 3,B,RF,profundidade,1,27.588845807564212
 3,B,RF,profundidade,2,46.699109174032856
 3,B,RF,profundidade,3,-5.270965555545445
@@ -84,7 +84,7 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 3,B,RF,Land use,2,63.181559055457
 3,B,RF,Land use,3,68.78495927415952
 3,B,RF,Sample pretreatment,1,17.628339295047226
-3,B,RF,Sample pretreatment,2,8.3150008289158
+3,B,RF,Sample pretreatment,2,8.315000828912162
 3,B,RF,Sample pretreatment,3,3.0533670469785648
 3,B,RF,Identification and Quantification of MPs,1,-215.94199410625333
 3,B,RF,Identification and Quantification of MPs,2,-68.15737207508664

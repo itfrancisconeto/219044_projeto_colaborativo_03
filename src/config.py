@@ -21,6 +21,19 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
     versoes = {b: version(b) for b in ['pandas','numpy','matplotlib','openpyxl','scikit-learn']}
     print('Python:', platform.python_version(), '| CPU:', platform.machine())
     print(versoes)
+
+    MODELOS_ATIVOS = {
+        'Mediana': True,
+        'RF': True,
+        'XGBoost': True,
+        'LightGBM': True,
+        'CatBoost': True,
+        'MLP': False,
+        'TabPFN_v2': False
+    }
+
+    MODELOS_ATIVOS['TabPFN_v2'] = MODELOS_ATIVOS['TabPFN_v2'] and executar_tabpfn
+
     return dict(RAIZ=raiz, SEED=42, LIMITE=20, LIMITES=[10,15,20,30,40,50], N_FOLDS=5,
         ARQUIVO=raiz/'data'/NOME_EXCEL, PASTA=pasta, RESULTADOS=pasta,
         DOI='10.5281/zenodo.20806151', ARTIGO='10.5194/essd-2026-536',
@@ -30,7 +43,8 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         ORDEM=['Superficial','Profunda','Transição','Pontual','Sem profundidade','Intervalo inválido'],
         VERSOES=versoes, ALVO='abundance_corrected', NUM=NUM, CAT=CAT, PREDITORES=NUM+CAT,
         LIMIAR=20, K_EXTERNO=3, K_INTERNO=2, N_JOBS=2,
-        EXECUTAR_TABPFN=executar_tabpfn,
+        MODELOS_ATIVOS=MODELOS_ATIVOS,
+        EXECUTAR_TABPFN=MODELOS_ATIVOS['TabPFN_v2'],
         # Configuração do TabPFN para CPU.
         TABPFN_MAX_REGISTROS=500,
         TABPFN_AGREGACAO='mean',

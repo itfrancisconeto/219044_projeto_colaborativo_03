@@ -124,7 +124,16 @@
   "tabpfn_particionamento": "permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos",
   "tabpfn_escala_agregacao": "original, apos inversao do alvo",
   "tabpfn_tempos": "soma dos ajustes e das predicoes por bloco; exclui coleta de lixo",
-  "tabpfn_solicitado": true,
+  "modelos_ativos": {
+    "Mediana": true,
+    "RF": true,
+    "XGBoost": true,
+    "LightGBM": true,
+    "CatBoost": true,
+    "MLP": false,
+    "TabPFN_v2": false
+  },
+  "tabpfn_solicitado": false,
   "tabpfn_device": "cpu",
   "tabpfn_estimadores": 1,
   "tabpfn_threads": 2,
@@ -140,10 +149,8 @@
   "modelos_folds_concluidos": {
     "CatBoost": 9,
     "LightGBM": 9,
-    "MLP": 9,
     "Mediana": 9,
     "RF": 9,
-    "TabPFN_v2": 9,
     "XGBoost": 9
   },
   "comparacao_por_estudo": "diferencas_por_estudo.csv e mae_global_por_estudo.csv"
