@@ -9,6 +9,20 @@ from IPython.display import display
 from .config import compactar_resultados, configuracao_modelos
 
 
+def diferencas_pareadas(p):
+    """Gera somente diferenças possíveis entre cenários com resultados."""
+    colunas = []
+    if 'A' in p.columns:
+        for cenario in ('B','C'):
+            if cenario in p.columns:
+                nome = f'{cenario}_menos_A'
+                p[nome] = p[cenario]-p.A
+                colunas.append(nome)
+    if not colunas:
+        return p.iloc[:0].reset_index()
+    return p.dropna(subset=colunas, how='all').reset_index()
+
+
 def resumir(ctx):
     """16. Resultados comparativos e resposta à pergunta."""
     # Dependências explícitas das etapas anteriores.
@@ -32,9 +46,8 @@ def resumir(ctx):
 
     def comparar_cenarios():
         """Calcula diferença de MAE na mesma partição de teste."""
-        p = metricas.pivot(index=['modelo','fold'],columns='cenario',values='MAE').reindex(columns=['A','B','C'])
-        p['B_menos_A'] = p.B-p.A; p['C_menos_A'] = p.C-p.A
-        return p.dropna(subset=['B_menos_A','C_menos_A'], how='all').reset_index()
+        p = metricas.pivot(index=['modelo','fold'],columns='cenario',values='MAE')
+        return diferencas_pareadas(p)
 
 
     def comparar_por_estudo():
@@ -53,7 +66,8 @@ def resumir(ctx):
         tabela.plot.bar(yerr=dispersao,figsize=(10,5),capsize=3)
         plt.ylabel('MAE na escala corrigida'); plt.title('Generalização para amostras profundas (média ± DP)')
         plt.tight_layout(); plt.savefig(RESULTADOS/'mae_cenarios.png',dpi=150); plt.show(); plt.close()
-    if not (resumo.modelo.eq('TabPFN_v2') & resumo.cenario.eq('A')).any():
+    if (ctx['EXECUTAR_TABPFN'] and ctx['CENARIOS_ATIVOS']['A']
+            and not (resumo.modelo.eq('TabPFN_v2') & resumo.cenario.eq('A')).any()):
         print('A comparação principal com o modelo fundacional permanece pendente.')
 
     ctx.update({
@@ -75,9 +89,8 @@ def comparar_publicacoes(ctx):
 
     def comparar_estudos(tabela):
         """Compara erros A/B/C na mesma publicação de teste."""
-        pares = tabela.pivot(index=['modelo','fold','grupo'],columns='cenario',values='MAE').reindex(columns=['A','B','C'])
-        pares['B_menos_A'], pares['C_menos_A'] = pares.B-pares.A, pares.C-pares.A
-        return pares.dropna(subset=['B_menos_A','C_menos_A'], how='all').reset_index()
+        pares = tabela.pivot(index=['modelo','fold','grupo'],columns='cenario',values='MAE')
+        return diferencas_pareadas(pares)
 
 
     def grafico_log(resumo):

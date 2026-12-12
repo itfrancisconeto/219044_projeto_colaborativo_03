@@ -101,7 +101,8 @@ def preparar_modelos(ctx):
 
         return TabPFNRegressor(**configuracao['TabPFN_v2']['parametros'])
 
-    print('Modelos:', list(modelos_tradicionais()), '+ TabPFN v2 + mediana')
+    nomes = ['Mediana']+list(modelos_tradicionais())+(['TabPFN_v2'] if ctx['EXECUTAR_TABPFN'] else [])
+    print('Modelos:', [nome for nome in nomes if ctx['MODELOS_ATIVOS'][nome]])
 
     ctx.update({
         'criar_tabpfn': criar_tabpfn,

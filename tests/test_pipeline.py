@@ -32,7 +32,8 @@ class TestePipeline(TestCase):
         self.assertEqual(c['EXECUTAR_TABPFN'], c['MODELOS_ATIVOS']['TabPFN_v2'])
         self.assertEqual(c['TABPFN_MAX_REGISTROS'], 500)
         self.assertEqual(c['TABPFN_AGREGACAO'], 'mean')
-        self.assertEqual(c['CENARIOS_ATIVOS'], {'A': True, 'B': False, 'C': False})
+        self.assertEqual(set(c['CENARIOS_ATIVOS']), set('ABC'))
+        self.assertTrue(all(isinstance(v, bool) for v in c['CENARIOS_ATIVOS'].values()))
 
     def test_folds_e_cenarios(self):
         """Os testes são idênticos e não compartilham publicações com o treino."""
@@ -75,6 +76,7 @@ class TestePipeline(TestCase):
         base = pd.DataFrame([{'ID':f'{g}-{i}', 'grupo':g, 'camada':camada}
             for g in range(6) for i,camada in enumerate(['Superficial','Superficial','Profunda'])])
         c.update(base=base, G=base.grupo)
+        c['CENARIOS_ATIVOS'] = {'A': True, 'B': False, 'C': False}
         dados.definir_folds(c)
         a = [(f,treino.copy(),teste.copy()) for f,_,treino,teste in c['splits']]
         self.assertEqual(len(a), 3)
@@ -107,7 +109,8 @@ class TestePipeline(TestCase):
         for nome in ['diferencas_pareadas.csv','diferencas_por_estudo.csv']:
             t = pd.read_csv(c['RESULTADOS']/nome)
             self.assertTrue(t.empty)
-            self.assertIn('B_menos_A', t.columns)
+            self.assertNotIn('B_menos_A', t.columns)
+            self.assertNotIn('C_menos_A', t.columns)
 
     def test_sensibilidade_sem_b(self):
         """RF usa apenas intervalos de publicações fora do teste, sem depender de B."""

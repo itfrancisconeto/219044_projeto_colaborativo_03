@@ -1,0 +1,241 @@
+"""Apresentação do notebook conforme a configuração e os resultados da execução."""
+import json
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from IPython.display import display, Markdown
+
+
+ROTULOS = {'Mediana':'Mediana', 'RF':'Random Forest', 'XGBoost':'XGBoost',
+           'LightGBM':'LightGBM', 'CatBoost':'CatBoost', 'MLP':'MLP', 'TabPFN_v2':'TabPFN v2'}
+TRADICIONAIS = ('RF','XGBoost','LightGBM','CatBoost','MLP')
+CENARIOS = {'A':'Treino exclusivamente superficial.',
+            'B':'Treino com todas as amostras superficiais e profundas elegíveis.',
+            'C':'Treino com amostras superficiais e profundas, mantendo a quantidade de um treino exclusivamente superficial.'}
+
+
+def selecionados(ctx):
+    """Retorna a seleção efetiva, respeitando o controle de execução existente."""
+    modelos = [m for m, ativo in ctx['MODELOS_ATIVOS'].items()
+               if ativo and (m != 'TabPFN_v2' or ctx['EXECUTAR_TABPFN'])]
+    cenarios = [c for c, ativo in ctx['CENARIOS_ATIVOS'].items() if ativo]
+    return modelos, cenarios
+
+
+def descrever(ctx, etapa):
+    """Emite somente as descrições aplicáveis à seleção atual."""
+    modelos, cenarios = selecionados(ctx)
+    tradicionais = [m for m in modelos if m in TRADICIONAIS]
+    linhas = []
+    if etapa == 'configuracao':
+        linhas = ['**Modelos selecionados:** ' + (', '.join(ROTULOS[m] for m in modelos) or 'nenhum') + '.',
+                  '**Cenários selecionados:** ' + (', '.join(cenarios) or 'nenhum') + '.',
+                  f'**Folds externos:** {ctx["K_EXTERNO"]}.']
+        if tradicionais:
+            linhas.append(f'**Folds internos:** {ctx["K_INTERNO"]}.')
+        if 'TabPFN_v2' in modelos:
+            linhas.append('Verificar acesso e licença dos pesos pré-treinados antes da execução.')
+    elif etapa == 'cenarios':
+        linhas = [f'**Cenário {c}:** {CENARIOS[c]}' for c in cenarios]
+        linhas.append('Teste exclusivamente profundo, com os mesmos registros para os modelos de cada fold.')
+    elif etapa == 'modelos':
+        if 'Mediana' in modelos:
+            linhas.append('**Mediana:** referência sem preditores, na escala original.')
+        if tradicionais:
+            linhas.append('**Modelos tradicionais:** ' + ', '.join(ROTULOS[m] for m in tradicionais) + '. Busca de hiperparâmetros por publicação, somente no treino, seguida de refit.')
+        if tradicionais or 'TabPFN_v2' in modelos:
+            linhas.append('Imputação, escala e one-hot ajustados no treino; transformação logarítmica do alvo e inversão na predição.')
+        if 'TabPFN_v2' in modelos:
+            linhas.append(f'**TabPFN v2** ([Hollmann et al., 2025](https://doi.org/10.1038/s41586-024-08328-6)): pesos pré-treinados, sem fine-tuning ou busca; CPU, {ctx["TABPFN_ESTIMADORES"]} estimador(es) por bloco disjunto de até {ctx["TABPFN_MAX_REGISTROS"]} registros. Média das previsões na escala original; não é treino incremental.')
+    elif etapa == 'treinamento':
+        if 'TabPFN_v2' in modelos:
+            linhas.append(f'TabPFN v2: predição em lotes de {ctx["TABPFN_LOTE"]}, liberação sequencial dos blocos e agregação na escala original; falha de um bloco invalida a avaliação.')
+    elif etapa == 'interpretabilidade':
+        aplicaveis = [c for c in cenarios if c in ('A','B')]
+        if 'RF' in modelos and aplicaveis:
+            linhas.append('**Random Forest — cenários ' + ', '.join(aplicaveis) + ':** permutação agrupada no teste e variação conjunta dos limites 20–30 e 30–40 cm, quando observados fora das publicações de teste; não utiliza seus alvos.')
+            if 'A' in aplicaveis:
+                linhas.append('No treino exclusivamente superficial, a sensibilidade é um diagnóstico de extrapolação.')
+        else:
+            linhas.append('A análise predefinida de interpretabilidade e sensibilidade não se aplica à seleção atual (p. 15).')
+    elif etapa == 'rastreabilidade':
+        linhas = ['**Seleção efetiva — pp. 11–15:**']
+        linhas.append('Baselines otimizados: ' + (', '.join(ROTULOS[m] for m in tradicionais) if tradicionais else 'requisito não avaliado nesta execução') + '.')
+        linhas.append('Modelo fundacional: ' + ('TabPFN v2' if 'TabPFN_v2' in modelos else 'requisito não avaliado nesta execução') + '.')
+        if 'RF' in modelos and any(c in ('A','B') for c in cenarios):
+            linhas.append('Interpretabilidade e sensibilidade: Random Forest; conferir resultados exportados.')
+        else:
+            linhas.append('Interpretabilidade e sensibilidade: requisito não avaliado nesta execução.')
+    if linhas:
+        display(Markdown('  \n'.join(linhas)))
+
+
+def carregar_sintese(ctx):
+    """Lê apenas resultados da seleção atual; impede mistura com execução anterior."""
+    pasta = ctx['RESULTADOS']
+    modelos, cenarios = selecionados(ctx)
+    meta = json.loads((pasta / 'metadados.json').read_text(encoding='utf-8'))
+    if (set(modelos) != {m for m, ativo in meta.get('modelos_ativos', {}).items() if ativo}
+            or set(cenarios) != {c for c, ativo in meta.get('cenarios_ativos', {}).items() if ativo}
+            or int(meta['folds_externos']) != ctx['K_EXTERNO']):
+        raise ValueError('Os resultados exportados não correspondem à seleção atual. Execute as seções 13–18 antes da síntese.')
+    def filtrar(tabela):
+        return tabela.loc[tabela.modelo.isin(modelos) & tabela.cenario.isin(cenarios)].copy()
+    metricas = filtrar(pd.read_csv(pasta / 'metricas_folds.csv'))
+    chave = ['modelo', 'cenario', 'fold']
+    if metricas.duplicated(chave).any():
+        raise ValueError('Há avaliações duplicadas em metricas_folds.csv.')
+    folds_esperados = set(range(1, int(meta['folds_externos']) + 1))
+    completas = metricas.groupby(['modelo', 'cenario']).filter(
+        lambda g: set(g['fold']) == folds_esperados
+        and np.isfinite(g[['MAE', 'RMSE', 'R2']]).all().all()
+    ).copy()
+    if completas.empty:
+        raise ValueError('Nenhuma combinação selecionada com todos os folds e métricas válidas.')
+    campos = ['MAE', 'RMSE', 'R2', 'tempo_treino_s', 'tempo_pred_s']
+    resumo = completas.groupby(['modelo', 'cenario'])[campos].agg(['mean', 'std'])
+    resumo.columns = ['_'.join(c) for c in resumo.columns]
+    resumo = resumo.reset_index()
+    sensibilidade = filtrar(pd.read_csv(pasta / 'sensibilidade_profundidade.csv'))
+    return meta, metricas, completas, resumo, sensibilidade
+
+
+def formatar_numero(valor):
+    """Exibe valores muito elevados sem perder sua ordem de grandeza."""
+    if abs(valor) >= 1e7:
+        return f'{valor:.3e}'
+    return f'{valor:,.3f}'.replace(',', '_').replace('.', ',').replace('_', '.')
+
+
+def mostrar_metricas(meta, metricas, completas, resumo):
+    """Apresenta média e desvio padrão dos folds em uma tabela única."""
+    print(f'Avaliações incluídas: {len(completas)}/{len(metricas)} registradas.')
+    print(f'Folds externos: {meta["folds_externos"]} | Dispositivo: {meta["dispositivo_experimentos"]}')
+    tabela = resumo[['modelo', 'cenario']].copy()
+    for metrica, rotulo in [('MAE', 'MAE'), ('RMSE', 'RMSE'), ('R2', 'R²')]:
+        tabela[f'{rotulo} (média ± DP)'] = [
+            f'{formatar_numero(m)} ± {formatar_numero(dp)}'
+            for m, dp in zip(resumo[f'{metrica}_mean'], resumo[f'{metrica}_std'])]
+    display(tabela)
+
+
+def grafico_generalizacao(resumo):
+    """Compara os modelos em cada cenário disponível."""
+    for cenario, dados in resumo.groupby('cenario'):
+        dados = dados.sort_values('MAE_mean')
+        ax = dados.set_index('modelo')['MAE_mean'].plot.bar(figsize=(9, 4))
+        if dados['MAE_mean'].gt(0).all():
+            ax.set_yscale('log')
+        ax.set(title=f'Generalização para amostras profundas — cenário {cenario}',
+               ylabel='MAE médio (escala log, se positiva)', xlabel='Modelo')
+        plt.xticks(rotation=30, ha='right'); plt.tight_layout(); plt.show(); plt.close()
+
+
+def grafico_cenarios(resumo):
+    """Preserva a ampliação complementar somente se o modelo discrepante estiver presente."""
+    dados = resumo
+    titulo = 'Comparação de modelos — escala linear'
+    if 'MLP' in dados.modelo.values and dados.modelo.nunique() > 1:
+        dados = dados.loc[dados.modelo.ne('MLP')]
+        titulo = 'Comparação de modelos — ampliação sem MLP'
+    if dados.empty:
+        return
+    p = dados.pivot(index='modelo', columns='cenario', values='MAE_mean')
+    ax = p.plot.bar(figsize=(10, 4))
+    ax.set(title=titulo, ylabel='MAE médio', xlabel='Modelo')
+    plt.xticks(rotation=30, ha='right'); plt.tight_layout(); plt.show(); plt.close()
+
+
+def comparar_mudancas(resumo):
+    """Compara somente cenários disponíveis frente ao treino superficial."""
+    p = resumo.pivot(index='modelo', columns='cenario', values='MAE_mean')
+    if 'A' not in p.columns:
+        return pd.DataFrame(index=p.index)
+    base = p.A.where(p.A.gt(0))
+    deltas = pd.DataFrame({f'{c} vs A (%)': 100*(p[c]-base)/base
+                          for c in ('B','C') if c in p.columns}, index=p.index).dropna(how='all')
+    if not deltas.empty:
+        display(deltas.round(3))
+        ax = deltas.plot.bar(figsize=(10, 4))
+        ax.axhline(0, color='black', linewidth=1)
+        ax.set(title='Mudança relativa do MAE — cenários disponíveis',
+               ylabel='Variação do MAE (%)', xlabel='Modelo')
+        plt.xticks(rotation=30, ha='right'); plt.tight_layout(); plt.show(); plt.close()
+    return deltas
+
+
+def grafico_sensibilidade(sens):
+    """Exibe somente as análises de sensibilidade disponíveis."""
+    if sens.empty:
+        return
+    for modelo, dados in sens.groupby('modelo'):
+        dados = dados.sort_values(['superior_cm','inferior_cm']).copy()
+        dados['intervalo'] = dados.superior_cm.map('{:g}'.format) + '–' + dados.inferior_cm.map('{:g}'.format)
+        p = dados.pivot(index=['superior_cm','inferior_cm','intervalo'],
+                        columns=['cenario','fold'], values='mediana_prevista').sort_index()
+        p.index = p.index.get_level_values('intervalo')
+        p.columns = [f'{c} — fold {f}' for c, f in p.columns]
+        ax = p.plot(marker='o', figsize=(9, 4))
+        ax.set(title=f'{ROTULOS[modelo]} — sensibilidade à profundidade',
+               ylabel='Mediana da abundância prevista', xlabel='Intervalo de profundidade (cm)')
+        plt.tight_layout(); plt.show(); plt.close()
+
+
+def mostrar_custo(completas):
+    """Resume tempo e memória registrada por cenário, sem estimar picos ausentes."""
+    colunas = ['tempo_treino_s','tempo_pred_s','rss_antes_MiB','rss_depois_MiB']
+    for cenario, dados in completas.groupby('cenario'):
+        custo = dados.groupby('modelo')[colunas].mean()
+        display(custo.round(3))
+        ax = custo[['tempo_treino_s','tempo_pred_s']].plot.bar(figsize=(9, 4))
+        ax.set(title=f'Custo computacional médio — cenário {cenario}', ylabel='Tempo (s)', xlabel='Modelo')
+        plt.xticks(rotation=30, ha='right'); plt.tight_layout(); plt.show(); plt.close()
+
+
+def sintetizar_evidencias(ctx, resumo, deltas, sens):
+    """Interpreta resultados completos da seleção sem atribuir evidência a modelos ausentes."""
+    ativos, cenarios = selecionados(ctx)
+    tradicionais = [m for m in ativos if m in TRADICIONAIS]
+    linhas = []
+    for cenario, dados in resumo.groupby('cenario'):
+        a = dados.set_index('modelo')
+        modelos = a.loc[a.index.intersection(tradicionais)]
+        linhas.append(f'**Desempenho preditivo — cenário {cenario}.**')
+        if not modelos.empty:
+            melhor = modelos.MAE_mean.idxmin()
+            erro = modelos.loc[melhor, 'MAE_mean']
+            linhas.append(f'O menor MAE médio entre os modelos tradicionais completos foi {formatar_numero(erro)} ({melhor}).')
+            if 'Mediana' in a.index and a.loc['Mediana','MAE_mean'] > 0:
+                referencia = a.loc['Mediana','MAE_mean']
+                ganho = 100*(referencia-erro)/referencia
+                linhas.append(f'A referência da mediana obteve MAE de {formatar_numero(referencia)}; redução relativa de {ganho:.2f}% (negativo significa piora).')
+            negativos = int(modelos.R2_mean.lt(0).sum())
+            linhas.append(f'{negativos} de {len(modelos)} modelos tradicionais apresentaram R² médio negativo. Comparação exploratória.')
+    d = deltas.loc[deltas.index.intersection(tradicionais)]
+    if not d.empty:
+        linhas.append('\n**Inclusão de amostras profundas.**')
+        for col in d:
+            v = d[col].dropna()
+            if len(v):
+                linhas.append(f'{col}: {int(v.lt(0).sum())} de {len(v)} modelos tradicionais reduziram o MAE médio.')
+    for (modelo, cenario), s in sens.groupby(['modelo','cenario']):
+        amplitudes = s.groupby('fold').mediana_prevista.agg(lambda x: x.max()-x.min())
+        amplitudes = amplitudes.loc[s.groupby('fold').size().ge(2)]
+        if not amplitudes.empty:
+            n_const = int(np.isclose(amplitudes, 0, rtol=0, atol=1e-9).sum())
+            linhas.append(f'**Sensibilidade — {ROTULOS[modelo]}, cenário {cenario}:** mediana prevista constante entre intervalos em {n_const} de {len(amplitudes)} folds. Isso não demonstra ausência de efeito ambiental da profundidade.')
+    linhas.append('\n**Hipótese e resposta à pergunta.**')
+    a = resumo.loc[resumo.cenario.eq('A')].set_index('modelo')
+    if 'A' not in cenarios:
+        linhas.append('A seleção não inclui treino exclusivamente superficial; a pergunta principal não pode ser avaliada diretamente.')
+    elif 'TabPFN_v2' not in ativos or not tradicionais:
+        linhas.append('A comparação entre as famílias de modelos prevista na hipótese não é avaliável com a seleção atual.')
+    elif 'TabPFN_v2' in a.index and set(tradicionais).issubset(a.index):
+        tab = a.loc['TabPFN_v2','MAE_mean']
+        n = int(a.loc[tradicionais,'MAE_mean'].gt(tab).sum())
+        apoio = 'apoio descritivo' if n == len(tradicionais) else 'apoio descritivo parcial' if n else 'nenhum apoio descritivo pelo critério de MAE'
+        linhas.append(f'O TabPFN obteve MAE médio de {formatar_numero(tab)}, inferior ao de {n} de {len(tradicionais)} modelos tradicionais selecionados. A hipótese recebe {apoio} nesta seleção; não há comprovação inferencial de superioridade.')
+    else:
+        linhas.append('A comparação principal permanece incompleta entre os modelos selecionados. Consulte falhas.csv e os metadados para identificar avaliações pendentes.')
+    linhas.append('\n**Limitações:** unidade da abundância por registro não confirmada; heterogeneidade entre publicações; recorte de 20 cm operacional; baixa completude de propriedades físico-químicas; ausência de teste prospectivo. A interpretação depende da avaliação do professor e do especialista.')
+    display(Markdown('  \n'.join(linhas)))
