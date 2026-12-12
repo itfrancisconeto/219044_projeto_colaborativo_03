@@ -112,8 +112,8 @@ def preparar_modelos(ctx):
     return ctx
 
 
-def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
-    """Ajusta contextos disjuntos em CPU e combina previsões na escala original."""
+def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None, teste_superficial=None):
+    """Combina previsões dos mesmos blocos; se solicitado, retorna também previsão e tempo superficiais."""
     X, Y = ctx['X'], ctx['Y']
     max_registros = ctx['TABPFN_MAX_REGISTROS']
     lote = ctx['TABPFN_LOTE']
@@ -125,7 +125,8 @@ def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
     n_blocos = (len(treino) + max_registros - 1) // max_registros
     blocos = np.array_split(rng.permutation(treino), n_blocos)
     soma = np.zeros(len(teste), dtype=float)
-    tempo_treino = tempo_pred = 0.
+    tempo_treino = tempo_pred = tempo_superficial = 0.
+    soma_superficial = np.zeros(0 if teste_superficial is None else len(teste_superficial), dtype=float)
 
     for i, bloco in enumerate(blocos):
         if progresso is not None:
@@ -146,13 +147,27 @@ def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
                 raise ValueError('Previsões inválidas em um bloco do TabPFN.')
             soma += pred
             tempo_pred += perf_counter() - t
+            # Mantém os lotes profundos originais e reutiliza o bloco já ajustado.
+            if soma_superficial.size:
+                t = perf_counter()
+                pred_superficial = np.concatenate([
+                    model.predict(X.iloc[teste_superficial[j:j + lote]])
+                    for j in range(0, len(teste_superficial), lote)
+                ])
+                if pred_superficial.shape != soma_superficial.shape or not np.isfinite(pred_superficial).all():
+                    raise ValueError('Previsões superficiais inválidas em um bloco.')
+                soma_superficial += pred_superficial
+                tempo_superficial += perf_counter() - t
         finally:
             del model
             gc.collect()
         if progresso is not None:
             progresso(i+1, n_blocos)
 
-    return soma / n_blocos, [len(b) for b in blocos], tempo_treino, tempo_pred
+    resultado = (soma / n_blocos, [len(b) for b in blocos], tempo_treino, tempo_pred)
+    if teste_superficial is not None:
+        return (*resultado, soma_superficial / n_blocos, tempo_superficial)
+    return resultado
 
 
 def treinar(ctx, progresso=False):
@@ -198,8 +213,12 @@ def treinar(ctx, progresso=False):
     def executar_ajuste(fold, cenario, nome, treino, teste, progresso_blocos=None):
         """Treina e avalia uma combinação, guardando tempo, memória e previsões."""
         rss = psutil.Process().memory_info().rss/2**20
+        teste_superficial = (ctx.get('testes_superficiais', {}).get(fold, np.array([], dtype=int))
+                             if cenario == 'A' else np.array([], dtype=int))
+        pred_superficial, tempo_superficial = np.array([]), 0.
         if nome == 'TabPFN_v2':
-            pred, tamanhos, tempo_treino, tempo_pred = prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=progresso_blocos)
+            pred, tamanhos, tempo_treino, tempo_pred, pred_superficial, tempo_superficial = prever_tabpfn_blocos(
+                ctx, treino, teste, fold, progresso=progresso_blocos, teste_superficial=teste_superficial)
             model = None
             n_ajustes, mae_cv = len(tamanhos), np.nan
             tabpfn = configuracao['TabPFN_v2']['parametros']
@@ -226,6 +245,10 @@ def treinar(ctx, progresso=False):
             t = perf_counter()
             pred = model.predict(X.iloc[teste])
             tempo_pred = perf_counter() - t
+            if len(teste_superficial):
+                t = perf_counter()
+                pred_superficial = model.predict(X.iloc[teste_superficial])
+                tempo_superficial = perf_counter() - t
 
         assert np.isfinite(pred).all()
         info = {'fold':fold, 'cenario':cenario, 'modelo':nome,'n_treino':len(treino),'n_teste':len(teste),
@@ -234,12 +257,36 @@ def treinar(ctx, progresso=False):
                 'parametros':json.dumps(params,ensure_ascii=False)}
         info.update(avaliar(Y.iloc[teste],pred,G.iloc[teste]))
         previsao = base.iloc[teste][['ID','grupo',ALVO]].assign(fold=fold,cenario=cenario,modelo=nome,previsto=pred)
-        return model, info, previsao
+        info_superficial, previsao_superficial = None, None
+        if len(teste_superficial):
+            assert len(pred_superficial) == len(teste_superficial) and np.isfinite(pred_superficial).all()
+            info_superficial = {'fold':fold, 'cenario':cenario, 'modelo':nome,
+                                'n_teste':len(teste_superficial), 'tempo_pred_s':tempo_superficial}
+            y, grupos = Y.iloc[teste_superficial], G.iloc[teste_superficial]
+            if len(y) >= 2:
+                info_superficial.update(avaliar(y, pred_superficial, grupos))
+            else:
+                erro = mean_absolute_error(y, pred_superficial)
+                info_superficial.update(MAE=erro, RMSE=erro, R2=np.nan, MAE_estudo=erro)
+            previsao_superficial = base.iloc[teste_superficial][['ID','grupo',ALVO]].assign(
+                fold=fold, cenario=cenario, modelo=nome, previsto=pred_superficial)
+        return model, info, previsao, info_superficial, previsao_superficial
 
 
     def rodar_experimentos():
         """Executa cenários e mantém registro de erros, sem fabricar resultados."""
         metricas, previsoes, falhas_modelo, interpretaveis = [], [], [], {}
+        metricas_superficiais, previsoes_superficiais = [], []
+        colunas_metricas = ['fold','cenario','modelo','n_teste','tempo_pred_s','MAE','RMSE','R2','MAE_estudo']
+        colunas_previsoes = ['ID','grupo',ALVO,'fold','cenario','modelo','previsto']
+        def salvar_superficiais():
+            m = pd.DataFrame(metricas_superficiais, columns=colunas_metricas)
+            p = (pd.concat(previsoes_superficiais, ignore_index=True) if previsoes_superficiais
+                 else pd.DataFrame(columns=colunas_previsoes))
+            m.to_csv(RESULTADOS/'metricas_superficiais.csv', index=False)
+            p.to_csv(RESULTADOS/'previsoes_superficiais.csv', index=False)
+            return m, p
+        salvar_superficiais()
         nomes = ['Mediana']+list(modelos_tradicionais())+(['TabPFN_v2'] if EXECUTAR_TABPFN else [])
         nomes = [nome for nome in nomes if ctx['MODELOS_ATIVOS'][nome]]
 
@@ -289,8 +336,10 @@ def treinar(ctx, progresso=False):
                 callback = (lambda feitos, total_b: atualizar(nome, fold, cenario, (feitos, total_b))) if progresso else None
                 with (warnings.catch_warnings(record=True) if progresso else nullcontext([])) as avisos:
                     try:
-                        model, info, pred = executar_ajuste(fold,cenario,nome,treino,teste,callback)
+                        model, info, pred, info_sup, pred_sup = executar_ajuste(fold,cenario,nome,treino,teste,callback)
                         metricas.append(info); previsoes.append(pred)
+                        if info_sup is not None:
+                            metricas_superficiais.append(info_sup); previsoes_superficiais.append(pred_sup)
                         if nome == 'RF' and cenario in ['A','B']:
                             interpretaveis[(fold,cenario,nome)] = (model,treino,teste)
                         e['ok'] += 1
@@ -309,10 +358,12 @@ def treinar(ctx, progresso=False):
                 pd.DataFrame(metricas).to_csv(RESULTADOS/'metricas_folds.csv',index=False)
                 if previsoes: pd.concat(previsoes,ignore_index=True).to_csv(RESULTADOS/'previsoes.csv',index=False)
                 pd.DataFrame(falhas_modelo,columns=['fold','cenario','modelo','erro']).to_csv(RESULTADOS/'falhas.csv',index=False)
+                salvar_superficiais()
         if not metricas: raise RuntimeError('Nenhum modelo executado; consulte falhas.csv.')
-        return pd.DataFrame(metricas),pd.concat(previsoes,ignore_index=True),pd.DataFrame(falhas_modelo),interpretaveis
+        m_sup, p_sup = salvar_superficiais()
+        return pd.DataFrame(metricas),pd.concat(previsoes,ignore_index=True),pd.DataFrame(falhas_modelo),interpretaveis,m_sup,p_sup
 
-    metricas, previsoes, falhas_modelo, interpretaveis = rodar_experimentos()
+    metricas, previsoes, falhas_modelo, interpretaveis, m_sup, p_sup = rodar_experimentos()
 
     ctx.update({
         'executar_ajuste': executar_ajuste,
@@ -320,6 +371,8 @@ def treinar(ctx, progresso=False):
         'interpretaveis': interpretaveis,
         'metricas': metricas,
         'previsoes': previsoes,
+        'metricas_superficiais': m_sup,
+        'previsoes_superficiais': p_sup,
     })
     return ctx
 

@@ -107,6 +107,16 @@
   "tabpfn_pesos": "v2 regressor; acesso/licença próprios; sem fine-tuning",
   "busca": "2 configurações x 2 folds internos + refit por baseline",
   "metricas": "MAE, RMSE, R2, MAE_estudo",
+  "teste_complementar_superficial": {
+    "habilitado": true,
+    "protocolo": "mesmas publicacoes de teste; mesmos ajustes; resultados separados do teste profundo principal",
+    "registros_por_fold": {
+      "1": 123,
+      "2": 221,
+      "3": 233
+    },
+    "tempo_predicao": "metricas_superficiais.csv registra custo adicional, sem novo ajuste"
+  },
   "status": "exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo",
   "modelos_folds_concluidos": {
     "CatBoost": 3,

@@ -37,7 +37,9 @@ def descrever(ctx, etapa):
             linhas.append('Verificar acesso e licença dos pesos pré-treinados antes da execução.')
     elif etapa == 'cenarios':
         linhas = [f'**Cenário {c}:** {CENARIOS[c]}' for c in cenarios]
-        linhas.append('Teste exclusivamente profundo, com os mesmos registros para os modelos de cada fold.')
+        linhas.append('Teste principal profundo, com os mesmos registros para os modelos de cada fold.')
+        if 'A' in cenarios:
+            linhas.append('Teste complementar superficial nas mesmas publicações reservadas, reutilizando os ajustes do cenário A; métricas separadas por camada.')
     elif etapa == 'modelos':
         if 'Mediana' in modelos:
             linhas.append('**Mediana:** referência sem preditores, na escala original.')
@@ -224,6 +226,9 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
         if not amplitudes.empty:
             n_const = int(np.isclose(amplitudes, 0, rtol=0, atol=1e-9).sum())
             linhas.append(f'**Sensibilidade — {ROTULOS[modelo]}, cenário {cenario}:** mediana prevista constante entre intervalos em {n_const} de {len(amplitudes)} folds. Isso não demonstra ausência de efeito ambiental da profundidade.')
+    if 'A' in cenarios and not ctx.get('comparacao_camadas', pd.DataFrame()).empty:
+        linhas.append('\n**Comparação complementar por camada (§16.1).**')
+        linhas.append('Os erros superficiais e profundos foram calculados com os mesmos ajustes. As diferenças são descritivas e também podem refletir a distribuição do alvo e a composição das amostras. A hipótese permanece avaliada pelo MAE profundo.')
     linhas.append('\n**Hipótese e resposta à pergunta.**')
     a = resumo.loc[resumo.cenario.eq('A')].set_index('modelo')
     if 'A' not in cenarios:

@@ -18,6 +18,10 @@ def executar(ctx=None):
             if not arquivo.is_file():
                 raise FileNotFoundError(f'Execute run_models.py antes: {arquivo}')
             ctx[chave] = pd.read_csv(arquivo)
+        for chave, nome in [('metricas_superficiais','metricas_superficiais.csv'),
+                            ('previsoes_superficiais','previsoes_superficiais.csv')]:
+            if (pasta/nome).is_file():
+                ctx[chave] = pd.read_csv(pasta/nome)
     analise.resumir(ctx)
     analise.comparar_publicacoes(ctx)
     print('Pacote atualizado:', compactar_resultados(pasta))

@@ -1,0 +1,411 @@
+diff --git a/analyze_results.py b/analyze_results.py
+index 7310564..e1c4b81 100644
+--- a/analyze_results.py
++++ b/analyze_results.py
+@@ -18,6 +18,10 @@ def executar(ctx=None):
+             if not arquivo.is_file():
+                 raise FileNotFoundError(f'Execute run_models.py antes: {arquivo}')
+             ctx[chave] = pd.read_csv(arquivo)
++        for chave, nome in [('metricas_superficiais','metricas_superficiais.csv'),
++                            ('previsoes_superficiais','previsoes_superficiais.csv')]:
++            if (pasta/nome).is_file():
++                ctx[chave] = pd.read_csv(pasta/nome)
+     analise.resumir(ctx)
+     analise.comparar_publicacoes(ctx)
+     print('Pacote atualizado:', compactar_resultados(pasta))
+diff --git a/src/analise.py b/src/analise.py
+index cac1dd7..babcc01 100644
+--- a/src/analise.py
++++ b/src/analise.py
+@@ -78,6 +78,63 @@ def resumir(ctx):
+     return ctx
+ 
+ 
++def comparar_camadas(ctx):
++    """Compara testes superficial e profundo do mesmo ajuste, sem misturar métricas."""
++    pasta = ctx['RESULTADOS']
++    ativos = [m for m, ativo in ctx['MODELOS_ATIVOS'].items() if ativo]
++    chave = ['modelo','cenario','fold']
++    campos = ['n_teste','MAE','RMSE','R2','MAE_estudo']
++    colunas = chave + [f'{c}_{s}' for s in ('superficial','profundo') for c in campos] + ['delta_MAE']
++    colunas_estudo = chave + ['grupo','n_superficial','MAE_superficial','n_profundo','MAE_profundo','delta_MAE']
++    pares = pd.DataFrame(columns=colunas)
++    estudos = pd.DataFrame(columns=colunas_estudo)
++    if ctx['CENARIOS_ATIVOS']['A'] and not ctx.get('metricas_superficiais', pd.DataFrame()).empty:
++        def selecionar(t):
++            return t.loc[t.cenario.eq('A') & t.modelo.isin(ativos)]
++        superficial = selecionar(ctx['metricas_superficiais'])
++        profundo = selecionar(ctx['metricas'])
++        pares = superficial[chave+campos].merge(profundo[chave+campos], on=chave,
++            suffixes=('_superficial','_profundo'), validate='one_to_one')
++        pares['delta_MAE'] = pares.MAE_profundo - pares.MAE_superficial
++        def por_estudo(p, camada):
++            p = selecionar(p).copy()
++            p['erro'] = (p[ctx['ALVO']] - p.previsto).abs()
++            return p.groupby(chave+['grupo']).erro.agg(**{
++                f'n_{camada}':'size', f'MAE_{camada}':'mean'}).reset_index()
++        estudos = por_estudo(ctx['previsoes_superficiais'], 'superficial').merge(
++            por_estudo(ctx['previsoes'], 'profundo'), on=chave+['grupo'], validate='one_to_one')
++        estudos['delta_MAE'] = estudos.MAE_profundo - estudos.MAE_superficial
++    pares.to_csv(pasta/'comparacao_camadas_folds.csv', index=False)
++    estudos.to_csv(pasta/'comparacao_camadas_publicacoes.csv', index=False)
++    ctx['comparacao_camadas'] = pares
++    for nome in ('resumo_comparacao_camadas.csv','resumo_camadas_publicacoes.csv'):
++        (pasta/nome).unlink(missing_ok=True)
++    if pares.empty:
++        if ctx['CENARIOS_ATIVOS']['A'] and 'metricas_superficiais' in ctx:
++            print('Sem resultados pareados por camada nesta execução.')
++        return ctx
++    print('Comparação complementar por camada — mesmos ajustes; delta = profundo menos superficial.')
++    display(pares.round(3))
++    completos = pares.groupby('modelo').filter(lambda g: g.fold.nunique() == ctx['K_EXTERNO'])
++    metricas = ['MAE','RMSE','R2','MAE_estudo']
++    resumo = completos.groupby('modelo')[[f'{m}_{c}' for m in metricas for c in ('superficial','profundo')]].agg(['mean','std'])
++    resumo.columns = ['_'.join(c) for c in resumo.columns]
++    resumo = resumo.reset_index()
++    resumo.to_csv(pasta/'resumo_comparacao_camadas.csv', index=False)
++    if not resumo.empty:
++        display(resumo.round(3))
++    # Peso igual por publicação, limitado às que têm amostras nas duas camadas.
++    if not estudos.empty:
++        resumo_estudos = estudos.groupby('modelo').agg(
++            publicacoes=('grupo','nunique'), MAE_superficial=('MAE_superficial','mean'),
++            MAE_profundo=('MAE_profundo','mean'), delta_MAE=('delta_MAE','mean')).reset_index()
++        print('Comparação nas publicações com ambas as camadas (peso igual por publicação):')
++        display(resumo_estudos.round(3))
++        resumo_estudos.to_csv(pasta/'resumo_camadas_publicacoes.csv', index=False)
++    print('Diferenças de erro também podem refletir abundâncias e composição distintas; não isolam causalmente a profundidade.')
++    return ctx
++
++
+ def comparar_publicacoes(ctx):
+     """16.1. Comparação por estudo e visualização complementar."""
+     # Dependências explícitas das etapas anteriores.
+@@ -107,6 +164,7 @@ def comparar_publicacoes(ctx):
+     mae_global_estudo = erros_estudos.groupby(['modelo','cenario']).MAE.agg(['mean','median','count']).reset_index()
+     mae_global_estudo.to_csv(RESULTADOS/'mae_global_por_estudo.csv',index=False)
+     display(mae_global_estudo.round(2)); grafico_log(resumo)
++    comparar_camadas(ctx)
+ 
+     return ctx
+ 
+@@ -179,6 +237,11 @@ def exportar(ctx):
+             'tabpfn_n_jobs': tabpfn['n_jobs'],
+             'tabpfn_pesos': 'v2 regressor; acesso/licença próprios; sem fine-tuning',
+             'busca':'2 configurações x 2 folds internos + refit por baseline','metricas':'MAE, RMSE, R2, MAE_estudo',
++            'teste_complementar_superficial': {
++                'habilitado':ctx['CENARIOS_ATIVOS']['A'],
++                'protocolo':'mesmas publicacoes de teste; mesmos ajustes; resultados separados do teste profundo principal',
++                'registros_por_fold':{str(f):len(idx) for f,idx in ctx.get('testes_superficiais', {}).items()},
++                'tempo_predicao':'metricas_superficiais.csv registra custo adicional, sem novo ajuste'},
+             'status':'exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo',
+             'modelos_folds_concluidos':metricas.groupby('modelo').size().to_dict(), 'comparacao_por_estudo':'diferencas_por_estudo.csv e mae_global_por_estudo.csv'}
+         (RESULTADOS/'metadados.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
+@@ -190,7 +253,7 @@ def exportar(ctx):
+ Fonte: Wu et al. (2026), https://doi.org/{DOI}, CC BY 4.0; preprint https://doi.org/{ARTIGO}. Atribuir autores e fontes primárias. Excel bruto não incluído.
+ Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. Os modelos recebem os mesmos registros elegíveis de cada cenário. O TabPFN divide o treino em blocos disjuntos, processa cada bloco sequencialmente em CPU e combina as previsões pela média na escala original. A predição continua em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
+ O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §12. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; não se exige igualdade com o arquivo oficial para esta execução autorizada.
+-Cenários ativos e divisão por publicações: §13 e metadados.json. Comparações entre cenários só são preenchidas quando há pares disponíveis. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
++Cenários ativos e divisão por publicações: §13 e metadados.json. Comparações entre cenários só são preenchidas quando há pares disponíveis. O teste superficial complementar, quando aplicável, reutiliza os ajustes do treino exclusivamente superficial; IDs, métricas e previsões em arquivos *_superficiais*.csv, comparação por fold e publicação em comparacao_camadas_*.csv. O teste profundo permanece principal. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
+ """,encoding='utf-8')
+         compactar_resultados(RESULTADOS)
+ 
+diff --git a/src/apresentacao.py b/src/apresentacao.py
+index ccad168..2adbb10 100644
+--- a/src/apresentacao.py
++++ b/src/apresentacao.py
+@@ -37,7 +37,9 @@ def descrever(ctx, etapa):
+             linhas.append('Verificar acesso e licença dos pesos pré-treinados antes da execução.')
+     elif etapa == 'cenarios':
+         linhas = [f'**Cenário {c}:** {CENARIOS[c]}' for c in cenarios]
+-        linhas.append('Teste exclusivamente profundo, com os mesmos registros para os modelos de cada fold.')
++        linhas.append('Teste principal profundo, com os mesmos registros para os modelos de cada fold.')
++        if 'A' in cenarios:
++            linhas.append('Teste complementar superficial nas mesmas publicações reservadas, reutilizando os ajustes do cenário A; métricas separadas por camada.')
+     elif etapa == 'modelos':
+         if 'Mediana' in modelos:
+             linhas.append('**Mediana:** referência sem preditores, na escala original.')
+@@ -224,6 +226,9 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
+         if not amplitudes.empty:
+             n_const = int(np.isclose(amplitudes, 0, rtol=0, atol=1e-9).sum())
+             linhas.append(f'**Sensibilidade — {ROTULOS[modelo]}, cenário {cenario}:** mediana prevista constante entre intervalos em {n_const} de {len(amplitudes)} folds. Isso não demonstra ausência de efeito ambiental da profundidade.')
++    if 'A' in cenarios and not ctx.get('comparacao_camadas', pd.DataFrame()).empty:
++        linhas.append('\n**Comparação complementar por camada (§16.1).**')
++        linhas.append('Os erros superficiais e profundos foram calculados com os mesmos ajustes. As diferenças são descritivas e também podem refletir a distribuição do alvo e a composição das amostras. A hipótese permanece avaliada pelo MAE profundo.')
+     linhas.append('\n**Hipótese e resposta à pergunta.**')
+     a = resumo.loc[resumo.cenario.eq('A')].set_index('modelo')
+     if 'A' not in cenarios:
+diff --git a/src/dados.py b/src/dados.py
+index 0f193f7..12788a7 100644
+--- a/src/dados.py
++++ b/src/dados.py
+@@ -786,8 +786,32 @@ def definir_folds(ctx):
+         return splits, aloc
+ 
+     splits, aloc = construir_cenarios()
++    # Teste complementar apenas para o treino exclusivamente superficial.
++    testes_superficiais = {}
++    registros_superficiais = []
++    for fold, cenario, treino, teste in splits:
++        if cenario != 'A':
++            continue
++        indices = base.index[G.isin(G.iloc[teste]) & base.camada.eq('Superficial')].to_numpy()
++        assert not set(G.iloc[treino]) & set(G.iloc[indices])
++        assert not np.intersect1d(treino, indices).size
++        assert not np.intersect1d(teste, indices).size
++        testes_superficiais[fold] = indices
++        registros_superficiais.append(base.iloc[indices][['ID','grupo','camada']].assign(fold=fold, cenario=cenario))
++    aloc_superficial = (pd.concat(registros_superficiais, ignore_index=True) if registros_superficiais
++                       else pd.DataFrame(columns=['ID','grupo','camada','fold','cenario']))
++    assert aloc_superficial.ID.is_unique
++    aloc_superficial.to_csv(RESULTADOS/'folds_superficiais_ids.csv', index=False)
++    resumo_superficial = pd.DataFrame([
++        {'fold':f, 'n_teste_superficial':len(idx), 'estudos':G.iloc[idx].nunique()}
++        for f, idx in testes_superficiais.items()
++    ], columns=['fold','n_teste_superficial','estudos'])
++    resumo_superficial.to_csv(RESULTADOS/'resumo_folds_superficiais.csv', index=False)
+     resumo_folds = aloc.groupby(['fold','cenario','papel']).agg(n=('ID','size'), estudos=('grupo','nunique'), profundos=('camada',lambda s:s.eq('Profunda').sum())).reset_index()
+     display(resumo_folds)
++    if not resumo_superficial.empty:
++        print('Teste complementar superficial (mesmas publicações reservadas):')
++        display(resumo_superficial)
+     aloc.to_csv(RESULTADOS/'folds_ids.csv', index=False)
+     resumo_folds.to_csv(RESULTADOS/'resumo_folds.csv', index=False)
+ 
+@@ -795,5 +819,6 @@ def definir_folds(ctx):
+         'aloc': aloc,
+         'resumo_folds': resumo_folds,
+         'splits': splits,
++        'testes_superficiais': testes_superficiais,
+     })
+     return ctx
+diff --git a/src/modelos.py b/src/modelos.py
+index a531f37..3ccb5d6 100644
+--- a/src/modelos.py
++++ b/src/modelos.py
+@@ -112,8 +112,8 @@ def preparar_modelos(ctx):
+     return ctx
+ 
+ 
+-def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
+-    """Ajusta contextos disjuntos em CPU e combina previsões na escala original."""
++def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None, teste_superficial=None):
++    """Combina previsões dos mesmos blocos; se solicitado, retorna também previsão e tempo superficiais."""
+     X, Y = ctx['X'], ctx['Y']
+     max_registros = ctx['TABPFN_MAX_REGISTROS']
+     lote = ctx['TABPFN_LOTE']
+@@ -125,7 +125,8 @@ def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
+     n_blocos = (len(treino) + max_registros - 1) // max_registros
+     blocos = np.array_split(rng.permutation(treino), n_blocos)
+     soma = np.zeros(len(teste), dtype=float)
+-    tempo_treino = tempo_pred = 0.
++    tempo_treino = tempo_pred = tempo_superficial = 0.
++    soma_superficial = np.zeros(0 if teste_superficial is None else len(teste_superficial), dtype=float)
+ 
+     for i, bloco in enumerate(blocos):
+         if progresso is not None:
+@@ -146,13 +147,27 @@ def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None):
+                 raise ValueError('Previsões inválidas em um bloco do TabPFN.')
+             soma += pred
+             tempo_pred += perf_counter() - t
++            # Mantém os lotes profundos originais e reutiliza o bloco já ajustado.
++            if soma_superficial.size:
++                t = perf_counter()
++                pred_superficial = np.concatenate([
++                    model.predict(X.iloc[teste_superficial[j:j + lote]])
++                    for j in range(0, len(teste_superficial), lote)
++                ])
++                if pred_superficial.shape != soma_superficial.shape or not np.isfinite(pred_superficial).all():
++                    raise ValueError('Previsões superficiais inválidas em um bloco.')
++                soma_superficial += pred_superficial
++                tempo_superficial += perf_counter() - t
+         finally:
+             del model
+             gc.collect()
+         if progresso is not None:
+             progresso(i+1, n_blocos)
+ 
+-    return soma / n_blocos, [len(b) for b in blocos], tempo_treino, tempo_pred
++    resultado = (soma / n_blocos, [len(b) for b in blocos], tempo_treino, tempo_pred)
++    if teste_superficial is not None:
++        return (*resultado, soma_superficial / n_blocos, tempo_superficial)
++    return resultado
+ 
+ 
+ def treinar(ctx, progresso=False):
+@@ -198,8 +213,12 @@ def treinar(ctx, progresso=False):
+     def executar_ajuste(fold, cenario, nome, treino, teste, progresso_blocos=None):
+         """Treina e avalia uma combinação, guardando tempo, memória e previsões."""
+         rss = psutil.Process().memory_info().rss/2**20
++        teste_superficial = (ctx.get('testes_superficiais', {}).get(fold, np.array([], dtype=int))
++                             if cenario == 'A' else np.array([], dtype=int))
++        pred_superficial, tempo_superficial = np.array([]), 0.
+         if nome == 'TabPFN_v2':
+-            pred, tamanhos, tempo_treino, tempo_pred = prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=progresso_blocos)
++            pred, tamanhos, tempo_treino, tempo_pred, pred_superficial, tempo_superficial = prever_tabpfn_blocos(
++                ctx, treino, teste, fold, progresso=progresso_blocos, teste_superficial=teste_superficial)
+             model = None
+             n_ajustes, mae_cv = len(tamanhos), np.nan
+             tabpfn = configuracao['TabPFN_v2']['parametros']
+@@ -226,6 +245,10 @@ def treinar(ctx, progresso=False):
+             t = perf_counter()
+             pred = model.predict(X.iloc[teste])
+             tempo_pred = perf_counter() - t
++            if len(teste_superficial):
++                t = perf_counter()
++                pred_superficial = model.predict(X.iloc[teste_superficial])
++                tempo_superficial = perf_counter() - t
+ 
+         assert np.isfinite(pred).all()
+         info = {'fold':fold, 'cenario':cenario, 'modelo':nome,'n_treino':len(treino),'n_teste':len(teste),
+@@ -234,12 +257,36 @@ def treinar(ctx, progresso=False):
+                 'parametros':json.dumps(params,ensure_ascii=False)}
+         info.update(avaliar(Y.iloc[teste],pred,G.iloc[teste]))
+         previsao = base.iloc[teste][['ID','grupo',ALVO]].assign(fold=fold,cenario=cenario,modelo=nome,previsto=pred)
+-        return model, info, previsao
++        info_superficial, previsao_superficial = None, None
++        if len(teste_superficial):
++            assert len(pred_superficial) == len(teste_superficial) and np.isfinite(pred_superficial).all()
++            info_superficial = {'fold':fold, 'cenario':cenario, 'modelo':nome,
++                                'n_teste':len(teste_superficial), 'tempo_pred_s':tempo_superficial}
++            y, grupos = Y.iloc[teste_superficial], G.iloc[teste_superficial]
++            if len(y) >= 2:
++                info_superficial.update(avaliar(y, pred_superficial, grupos))
++            else:
++                erro = mean_absolute_error(y, pred_superficial)
++                info_superficial.update(MAE=erro, RMSE=erro, R2=np.nan, MAE_estudo=erro)
++            previsao_superficial = base.iloc[teste_superficial][['ID','grupo',ALVO]].assign(
++                fold=fold, cenario=cenario, modelo=nome, previsto=pred_superficial)
++        return model, info, previsao, info_superficial, previsao_superficial
+ 
+ 
+     def rodar_experimentos():
+         """Executa cenários e mantém registro de erros, sem fabricar resultados."""
+         metricas, previsoes, falhas_modelo, interpretaveis = [], [], [], {}
++        metricas_superficiais, previsoes_superficiais = [], []
++        colunas_metricas = ['fold','cenario','modelo','n_teste','tempo_pred_s','MAE','RMSE','R2','MAE_estudo']
++        colunas_previsoes = ['ID','grupo',ALVO,'fold','cenario','modelo','previsto']
++        def salvar_superficiais():
++            m = pd.DataFrame(metricas_superficiais, columns=colunas_metricas)
++            p = (pd.concat(previsoes_superficiais, ignore_index=True) if previsoes_superficiais
++                 else pd.DataFrame(columns=colunas_previsoes))
++            m.to_csv(RESULTADOS/'metricas_superficiais.csv', index=False)
++            p.to_csv(RESULTADOS/'previsoes_superficiais.csv', index=False)
++            return m, p
++        salvar_superficiais()
+         nomes = ['Mediana']+list(modelos_tradicionais())+(['TabPFN_v2'] if EXECUTAR_TABPFN else [])
+         nomes = [nome for nome in nomes if ctx['MODELOS_ATIVOS'][nome]]
+ 
+@@ -289,8 +336,10 @@ def treinar(ctx, progresso=False):
+                 callback = (lambda feitos, total_b: atualizar(nome, fold, cenario, (feitos, total_b))) if progresso else None
+                 with (warnings.catch_warnings(record=True) if progresso else nullcontext([])) as avisos:
+                     try:
+-                        model, info, pred = executar_ajuste(fold,cenario,nome,treino,teste,callback)
++                        model, info, pred, info_sup, pred_sup = executar_ajuste(fold,cenario,nome,treino,teste,callback)
+                         metricas.append(info); previsoes.append(pred)
++                        if info_sup is not None:
++                            metricas_superficiais.append(info_sup); previsoes_superficiais.append(pred_sup)
+                         if nome == 'RF' and cenario in ['A','B']:
+                             interpretaveis[(fold,cenario,nome)] = (model,treino,teste)
+                         e['ok'] += 1
+@@ -309,10 +358,12 @@ def treinar(ctx, progresso=False):
+                 pd.DataFrame(metricas).to_csv(RESULTADOS/'metricas_folds.csv',index=False)
+                 if previsoes: pd.concat(previsoes,ignore_index=True).to_csv(RESULTADOS/'previsoes.csv',index=False)
+                 pd.DataFrame(falhas_modelo,columns=['fold','cenario','modelo','erro']).to_csv(RESULTADOS/'falhas.csv',index=False)
++                salvar_superficiais()
+         if not metricas: raise RuntimeError('Nenhum modelo executado; consulte falhas.csv.')
+-        return pd.DataFrame(metricas),pd.concat(previsoes,ignore_index=True),pd.DataFrame(falhas_modelo),interpretaveis
++        m_sup, p_sup = salvar_superficiais()
++        return pd.DataFrame(metricas),pd.concat(previsoes,ignore_index=True),pd.DataFrame(falhas_modelo),interpretaveis,m_sup,p_sup
+ 
+-    metricas, previsoes, falhas_modelo, interpretaveis = rodar_experimentos()
++    metricas, previsoes, falhas_modelo, interpretaveis, m_sup, p_sup = rodar_experimentos()
+ 
+     ctx.update({
+         'executar_ajuste': executar_ajuste,
+@@ -320,6 +371,8 @@ def treinar(ctx, progresso=False):
+         'interpretaveis': interpretaveis,
+         'metricas': metricas,
+         'previsoes': previsoes,
++        'metricas_superficiais': m_sup,
++        'previsoes_superficiais': p_sup,
+     })
+     return ctx
+ 
+diff --git a/tests/test_comparacao_camadas.py b/tests/test_comparacao_camadas.py
+new file mode 100644
+index 0000000..a059470
+--- /dev/null
++++ b/tests/test_comparacao_camadas.py
+@@ -0,0 +1,71 @@
++"""Avaliação complementar com os mesmos ajustes, sem vazamento."""
++from tempfile import TemporaryDirectory
++from pathlib import Path
++from unittest import TestCase
++from unittest.mock import patch
++import numpy as np
++import pandas as pd
++from src import dados, modelos, analise
++from src.config import criar_contexto
++
++
++class TesteComparacaoCamadas(TestCase):
++    def test_mesmos_ajustes_e_publicacoes(self):
++        with TemporaryDirectory() as tmp:
++            c = criar_contexto(Path(tmp))
++            c['CENARIOS_ATIVOS'] = dict(A=True, B=False, C=False)
++            c['MODELOS_ATIVOS'] = {m: m in ('Mediana', 'TabPFN_v2') for m in c['MODELOS_ATIVOS']}
++            c['EXECUTAR_TABPFN'] = True
++            c['TABPFN_MAX_REGISTROS'] = 5
++            c['TABPFN_LOTE'] = 3
++            base = pd.DataFrame([{'ID':f'{g}-{i}', 'grupo':g, 'camada':camada,
++                                  c['ALVO']:float(g+i)} for g in range(6)
++                                 for i,camada in enumerate(['Superficial','Superficial','Profunda'])])
++            base.loc[len(base)] = ['extra', 99, 'Superficial', 1.]
++            c.update(base=base, G=base.grupo, X=base[[c['ALVO']]], Y=base[c['ALVO']])
++            dados.definir_folds(c)
++            originais = [(f,t.copy(),v.copy()) for f,_,t,v in c['splits']]
++            for f, treino, teste in originais:
++                sup = c['testes_superficiais'][f]
++                self.assertEqual(len(sup), 4)
++                self.assertEqual(set(base.iloc[sup].grupo), set(base.iloc[teste].grupo))
++                self.assertFalse(set(base.iloc[treino].grupo) & set(base.iloc[sup].grupo))
++                self.assertTrue(base.iloc[sup].camada.eq('Superficial').all())
++            ajustes, lotes = [], []
++            class ModeloSimulado:
++                def fit(self, x, y):
++                    ajustes.append(x.index.to_numpy().copy())
++                    self.valor = y.mean()
++                    return self
++                def predict(self, x):
++                    lotes.append(x.index.to_numpy().copy())
++                    return np.full(len(x), self.valor)
++            c.update(pipeline=lambda m:m, criar_tabpfn=ModeloSimulado, modelos_tradicionais=lambda:{})
++            modelos.treinar(c)
++            self.assertEqual(len(ajustes), 6)  # dois blocos por fold, não quatro
++            self.assertEqual(len(c['metricas']), 6)
++            self.assertEqual(len(c['metricas_superficiais']), 6)
++            self.assertEqual(len(c['previsoes']), 12)
++            self.assertEqual(len(c['previsoes_superficiais']), 24)
++            self.assertTrue(c['falhas_modelo'].empty)
++            for f, treino, teste in originais:
++                p = c['previsoes'].query("fold == @f and modelo == 'TabPFN_v2'")
++                pred_original, *_ = modelos.prever_tabpfn_blocos(c, treino, teste, f)
++                np.testing.assert_allclose(p.previsto, pred_original)
++                sup = c['previsoes_superficiais'].query("fold == @f and modelo == 'TabPFN_v2'")
++                self.assertEqual(set(sup.ID), set(base.iloc[c['testes_superficiais'][f]].ID))
++            analise.comparar_camadas(c)
++            self.assertEqual(len(c['comparacao_camadas']), 6)
++            pares = pd.read_csv(c['RESULTADOS']/'comparacao_camadas_publicacoes.csv')
++            self.assertEqual(len(pares), 12)
++            self.assertTrue(pares.n_superficial.eq(2).all())
++            self.assertTrue(pares.n_profundo.eq(1).all())
++            c['MODELOS_ATIVOS']['TabPFN_v2'] = False
++            analise.comparar_camadas(c)
++            self.assertEqual(set(c['comparacao_camadas'].modelo), {'Mediana'})
++            c['CENARIOS_ATIVOS'] = dict(A=False, B=True, C=False)
++            dados.definir_folds(c)
++            self.assertFalse(c['testes_superficiais'])
++            analise.comparar_camadas(c)
++            self.assertTrue(c['comparacao_camadas'].empty)
++            self.assertFalse((c['RESULTADOS']/'resumo_comparacao_camadas.csv').exists())

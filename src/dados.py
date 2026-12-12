@@ -811,8 +811,32 @@ def definir_folds(ctx):
         return splits, aloc
 
     splits, aloc = construir_cenarios()
+    # Teste complementar apenas para o treino exclusivamente superficial.
+    testes_superficiais = {}
+    registros_superficiais = []
+    for fold, cenario, treino, teste in splits:
+        if cenario != 'A':
+            continue
+        indices = base.index[G.isin(G.iloc[teste]) & base.camada.eq('Superficial')].to_numpy()
+        assert not set(G.iloc[treino]) & set(G.iloc[indices])
+        assert not np.intersect1d(treino, indices).size
+        assert not np.intersect1d(teste, indices).size
+        testes_superficiais[fold] = indices
+        registros_superficiais.append(base.iloc[indices][['ID','grupo','camada']].assign(fold=fold, cenario=cenario))
+    aloc_superficial = (pd.concat(registros_superficiais, ignore_index=True) if registros_superficiais
+                       else pd.DataFrame(columns=['ID','grupo','camada','fold','cenario']))
+    assert aloc_superficial.ID.is_unique
+    aloc_superficial.to_csv(RESULTADOS/'folds_superficiais_ids.csv', index=False)
+    resumo_superficial = pd.DataFrame([
+        {'fold':f, 'n_teste_superficial':len(idx), 'estudos':G.iloc[idx].nunique()}
+        for f, idx in testes_superficiais.items()
+    ], columns=['fold','n_teste_superficial','estudos'])
+    resumo_superficial.to_csv(RESULTADOS/'resumo_folds_superficiais.csv', index=False)
     resumo_folds = aloc.groupby(['fold','cenario','papel']).agg(n=('ID','size'), estudos=('grupo','nunique'), profundos=('camada',lambda s:s.eq('Profunda').sum())).reset_index()
     display(resumo_folds)
+    if not resumo_superficial.empty:
+        print('Teste complementar superficial (mesmas publicações reservadas):')
+        display(resumo_superficial)
     aloc.to_csv(RESULTADOS/'folds_ids.csv', index=False)
     resumo_folds.to_csv(RESULTADOS/'resumo_folds.csv', index=False)
 
@@ -820,5 +844,6 @@ def definir_folds(ctx):
         'aloc': aloc,
         'resumo_folds': resumo_folds,
         'splits': splits,
+        'testes_superficiais': testes_superficiais,
     })
     return ctx
