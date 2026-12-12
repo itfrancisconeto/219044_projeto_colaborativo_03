@@ -1,4 +1,4 @@
-"""Executa os experimentos A/B/C em CPU (slides 11–15, 20)."""
+"""Executa os cenários habilitados em CPU (slides 11–15, 20)."""
 import os
 if __name__ == "__main__":
     os.environ.setdefault("MPLBACKEND", "Agg")

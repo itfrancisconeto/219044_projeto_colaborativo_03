@@ -334,7 +334,6 @@ def interpretar(ctx):
     Y = ctx['Y']
     inf = ctx['inf']
     interpretaveis = ctx['interpretaveis']
-    splits = ctx['splits']
     sup = ctx['sup']
 
     # Atividade do professor — p. 15
@@ -355,9 +354,11 @@ def interpretar(ctx):
 
 
     def sensibilidade_profundidade(model, teste, fold, cenario):
-        """Varia dois limites juntos apenas em intervalos observados no treino B."""
-        b = next(t for f,c,t,_ in splits if f==fold and c=='B')
-        observados = set(map(tuple, X.iloc[b][NUM[:2]].drop_duplicates().to_numpy()))
+        """Varia limites em intervalos profundos observados fora das publicações de teste."""
+        base = ctx['base']
+        livre = ~ctx['G'].isin(ctx['G'].iloc[teste])
+        elegiveis = base.index[livre & base.camada.eq('Profunda')]
+        observados = set(map(tuple, X.iloc[elegiveis][NUM[:2]].drop_duplicates().to_numpy()))
         linhas = []
         for u,l in [(20,30),(30,40)]:
             if (u,l) not in observados: continue

@@ -687,7 +687,7 @@ def consolidar(ctx):
 
 
 def definir_folds(ctx):
-    """13. Folds externos e três cenários de treino."""
+    """13. Folds externos e cenários de treino habilitados."""
     # Dependências explícitas das etapas anteriores.
     G = ctx['G']
     K_EXTERNO = ctx['K_EXTERNO']
@@ -695,6 +695,9 @@ def definir_folds(ctx):
     RESULTADOS = ctx['RESULTADOS']
     SEED = ctx['SEED']
     base = ctx['base']
+    ativos = ctx['CENARIOS_ATIVOS']
+    if not any(ativos[nome] for nome in 'ABC'):
+        raise ValueError('Nenhum cenário habilitado em CENARIOS_ATIVOS.')
 
     def amostrar_por_estudo(indices, n, rng):
         """Seleciona registros sem reposição, priorizando
@@ -752,33 +755,34 @@ def definir_folds(ctx):
             # Cenário A: treinamento exclusivamente superficial.
             a = np.sort(superficiais)
 
-            # Amostras profundas compartilhadas por B e C.
-            d = np.sort(profundos_treino)
+            cenarios = {'A': a} if ativos['A'] else {}
 
-            # Cenário B: adiciona amostras profundas ao cenário A.
-            b = np.sort(np.r_[a, d])
+            if ativos['B'] or ativos['C']:
+                d = np.sort(profundos_treino)
+                if ativos['B']:
+                    b = np.sort(np.r_[a, d])
+                    assert len(b) == len(a) + len(d)
+                    cenarios['B'] = b
+                if ativos['C']:
+                    if not 0 < len(d) < len(a):
+                        raise ValueError(f'Fold {fold}: cenário C exige menos profundas que superficiais, e pelo menos uma profunda.')
+                    c_superficiais = amostrar_por_estudo(a, len(a) - len(d), rng)
+                    c = np.sort(np.r_[c_superficiais, d])
+                    assert len(c) == len(a)
+                    cenarios['C'] = c
 
-            # Cenário C: substitui parte das superficiais por profundas,
-            # preservando a quantidade de registros do cenário A.
-            if not 0 < len(d) < len(a):
-                raise ValueError(f'Fold {fold}: cenário C exige menos profundas que superficiais, e pelo menos uma profunda.')
-            c_superficiais = amostrar_por_estudo(
-                a, len(a) - len(d), rng
-            )
-
-            c = np.sort(np.r_[c_superficiais, d])
-
-            # Verifica os invariantes do desenho experimental.
-            assert len(c) == len(a)
-            assert len(b) == len(a) + len(d)
-            for nome, treino in {'A':a, 'B':b, 'C':c}.items():
+            for nome, treino in cenarios.items():
                 assert not set(G.iloc[treino]) & set(G.iloc[teste])
                 assert G.iloc[treino].nunique() >= K_INTERNO
                 splits.append((fold, nome, treino, teste))
                 for papel, idx in [('treino', treino), ('teste', teste)]:
                     registros.append(base.iloc[idx][['ID','grupo','camada']].assign(fold=fold, cenario=nome, papel=papel))
         aloc = pd.concat(registros, ignore_index=True)
-        assert aloc.query("cenario == 'A' and papel == 'teste'").ID.is_unique
+        for nome in 'ABC':
+            if ativos[nome]:
+                ids_teste = aloc.loc[aloc.cenario.eq(nome) & aloc.papel.eq('teste'), 'ID']
+                assert ids_teste.is_unique
+                assert set(ids_teste) == set(base.iloc[profundos].ID)
         return splits, aloc
 
     splits, aloc = construir_cenarios()

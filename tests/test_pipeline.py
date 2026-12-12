@@ -29,9 +29,10 @@ class TestePipeline(TestCase):
         self.assertEqual(c['ALVO'], 'abundance_corrected')
         self.assertEqual(len(c['PREDITORES']), 7)
         self.assertNotIn('Latitude', c['PREDITORES'])
-        self.assertTrue(c['EXECUTAR_TABPFN'])
+        self.assertEqual(c['EXECUTAR_TABPFN'], c['MODELOS_ATIVOS']['TabPFN_v2'])
         self.assertEqual(c['TABPFN_MAX_REGISTROS'], 500)
         self.assertEqual(c['TABPFN_AGREGACAO'], 'mean')
+        self.assertEqual(c['CENARIOS_ATIVOS'], {'A': True, 'B': False, 'C': False})
 
     def test_folds_e_cenarios(self):
         """Os testes são idênticos e não compartilham publicações com o treino."""
@@ -43,6 +44,7 @@ class TestePipeline(TestCase):
             G=base.grupo
         )
 
+        c['CENARIOS_ATIVOS'] = dict.fromkeys('ABC', True)
         dados.definir_folds(c)
         for fold in range(1,4):
             ss = {s:(treino,teste) for f,s,treino,teste in c['splits'] if f==fold}
@@ -66,6 +68,65 @@ class TestePipeline(TestCase):
                 np.testing.assert_array_equal(t,teste)
                 self.assertFalse(set(base.iloc[treino].grupo) & set(base.iloc[teste].grupo))
         self.assertTrue(c['aloc'].query("cenario == 'A' and papel == 'teste'").ID.is_unique)
+
+    def test_somente_cenario_a(self):
+        """A padrão preserva os mesmos testes e usa todas as superficiais elegíveis."""
+        c = self.ctx
+        base = pd.DataFrame([{'ID':f'{g}-{i}', 'grupo':g, 'camada':camada}
+            for g in range(6) for i,camada in enumerate(['Superficial','Superficial','Profunda'])])
+        c.update(base=base, G=base.grupo)
+        dados.definir_folds(c)
+        a = [(f,treino.copy(),teste.copy()) for f,_,treino,teste in c['splits']]
+        self.assertEqual(len(a), 3)
+        self.assertEqual(set(c['aloc'].cenario), {'A'})
+        self.assertEqual(set(c['aloc'].query("papel == 'teste'").ID), set(base.loc[base.camada.eq('Profunda'),'ID']))
+        for _,treino,teste in a:
+            livre = ~base.grupo.isin(base.iloc[teste].grupo)
+            self.assertEqual(set(treino), set(base.index[livre & base.camada.eq('Superficial')]))
+            self.assertFalse(set(base.iloc[treino].grupo) & set(base.iloc[teste].grupo))
+        c['CENARIOS_ATIVOS'] = dict.fromkeys('ABC', True)
+        dados.definir_folds(c)
+        for (f,t0,v0), (f1,_,t1,v1) in zip(a, [s for s in c['splits'] if s[1]=='A']):
+            self.assertEqual(f, f1)
+            np.testing.assert_array_equal(t0,t1)
+            np.testing.assert_array_equal(v0,v1)
+        c['CENARIOS_ATIVOS'] = dict.fromkeys('ABC', False)
+        with self.assertRaisesRegex(ValueError, 'Nenhum cenário habilitado'):
+            dados.definir_folds(c)
+
+    def test_analise_somente_a(self):
+        """Gera resultados em A, sem diferenças fictícias ou arquivos antigos de B/C."""
+        c = self.ctx
+        c['metricas'] = pd.DataFrame([dict(modelo='RF',fold=f,cenario='A',MAE=3.,RMSE=3.,R2=0.,MAE_estudo=3.,
+            tempo_treino_s=1.,tempo_pred_s=.1) for f in [1,2,3]])
+        c['previsoes'] = pd.DataFrame([dict(modelo='RF',fold=f,cenario='A',grupo=str(f),abundance_corrected=10.,previsto=7.)
+            for f in [1,2,3]])
+        analise.resumir(c); analise.comparar_publicacoes(c)
+        self.assertEqual(set(c['resumo'].cenario), {'A'})
+        self.assertTrue(c['deltas'].empty)
+        for nome in ['diferencas_pareadas.csv','diferencas_por_estudo.csv']:
+            t = pd.read_csv(c['RESULTADOS']/nome)
+            self.assertTrue(t.empty)
+            self.assertIn('B_menos_A', t.columns)
+
+    def test_sensibilidade_sem_b(self):
+        """RF usa apenas intervalos de publicações fora do teste, sem depender de B."""
+        c = self.ctx
+        sup, inf = c['sup'], c['inf']
+        base = pd.DataFrame({'grupo':['treino','treino','teste'], 'camada':['Superficial','Profunda','Profunda']})
+        X = pd.DataFrame({col:[0,0,0] for col in c['PREDITORES']})
+        X[sup], X[inf] = [0,20,30],[10,30,40]
+        modelo = Mock()
+        modelo.predict.side_effect = lambda x: np.ones(len(x))
+        treino, teste = np.array([0]),np.array([2])
+        c.update(base=base, G=base.grupo, X=X, Y=pd.Series([1.,1.,1.]), splits=[(1,'A',treino,teste)],
+                 interpretaveis={(1,'A','RF'):(modelo,treino,teste)})
+        modelos.interpretar(c)
+        self.assertFalse(c['imp'].empty)
+        self.assertEqual(list(zip(c['sens'].superior_cm,c['sens'].inferior_cm)), [(20,30)])
+        c['interpretaveis'] = {}
+        modelos.interpretar(c)
+        self.assertTrue(pd.read_csv(c['RESULTADOS']/'sensibilidade_profundidade.csv').empty)
 
     def test_configuracao_tabpfn_cpu(self):
         """Verifica a configuração econômica do TabPFN na CPU."""
@@ -96,6 +157,9 @@ class TestePipeline(TestCase):
     def test_tabpfn_blocos(self):
         """Verifica cobertura, limite, agregação, integração e ausência de vazamento."""
         c = self.ctx
+        c['EXECUTAR_TABPFN'] = True
+        c['MODELOS_ATIVOS']['TabPFN_v2'] = True
+        c['MODELOS_ATIVOS']['Mediana'] = True
         treino = np.arange(1201)
         teste = np.arange(1201, 1234)
         base = pd.DataFrame({'ID':np.arange(1234), 'grupo':np.r_[np.zeros(1201),np.ones(33)],

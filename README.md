@@ -79,6 +79,8 @@ Uma publicação pode conter ambas as camadas. O agrupamento bibliográfico não
 
 ### 3. Desenho experimental
 
+Por padrão, `CENARIOS_ATIVOS` em `src/config.py` habilita somente A: treino superficial e teste profundo de publicações não vistas. B e C são opcionais e permanecem disponíveis para comparações complementares.
+
 Todos os modelos recebem o mesmo conjunto elegível de treino por cenário e fold. A e B utilizam todos os registros elegíveis das respectivas camadas. C seleciona superficiais de A sem reposição, com semente fixa e prioridade à cobertura das publicações, sem consultar o alvo. O TabPFN processa esse conjunto em blocos equilibrados e disjuntos de até 500 registros, em sequência, e agrega as previsões na escala original por média aritmética. Não se trata de treinamento incremental nem equivale a um único contexto integral.
 
 | Cenário | Superficiais | Profundas | Total de treino | Finalidade |
@@ -130,7 +132,7 @@ A configuração anterior foi viável no hardware da equipe; a nova estratégia 
 
 #### Avaliação e interpretação
 
-A métrica principal é MAE; também são calculados RMSE, R², MAE por publicação e dispersão entre folds. As diferenças são pareadas e descritivas, sem teste inferencial de superioridade ou equivalência. O RF, escolhido previamente, é interpretado nos cenários A e B por permutação agrupada (três repetições) e sensibilidade aos intervalos 20–30 e 30–40 cm observados no treino B. Não há inferência causal.
+A métrica principal é MAE; também são calculados RMSE, R², MAE por publicação e dispersão entre folds. As diferenças são pareadas e descritivas, sem teste inferencial de superioridade ou equivalência. O RF, escolhido previamente, é interpretado em A (e B, se habilitado) por permutação agrupada (três repetições) e sensibilidade aos intervalos 20–30 e 30–40 cm observados em amostras profundas de publicações fora do teste. Apenas os limites são consultados; o treino A permanece superficial. Não há inferência causal.
 
 São registrados parâmetros, número de ajustes, tempos de ajuste (incluindo busca e refit) e predição, RSS antes/depois (não o pico), previsões, hardware, versões e falhas.
 
@@ -150,7 +152,7 @@ MAE médio dos três folds (menor é melhor):
 | MLP | 1,89 × 10²⁴ | 1.715.135,11 | 23.931,62 |
 | TabPFN v2 | 16.109,12 | 14.773,79 | 14.560,43 |
 
-![MAE dos modelos nos três cenários em escala logarítmica](results/mae_cenarios_log.png)
+Os gráficos em `results/` correspondem à execução mais recente, não necessariamente à execução histórica acima.
 
 - **Cenário A:** a mediana teve o menor MAE; entre os modelos de aprendizado de máquina, o RF apresentou o menor erro. O MAE do TabPFN foi 8,66% maior que o do RF.
 - **Cenários B e C:** todos os modelos reduziram o MAE médio em relação a A. O LightGBM teve o menor MAE em ambos. O TabPFN reduziu seu erro em 8,29% (B) e 9,61% (C).
@@ -334,7 +336,7 @@ docker stats projeto-219044
 
 Em outro terminal, `watch -n 1 free -h` acompanha RAM e swap. Se ocorrer encerramento do kernel, investigue o OOM com `sudo dmesg -T | grep -iE 'out of memory|oom|killed process' | tail -20`. O aviso de lentidão do TabPFN em CPU não é uma falha. O encerramento pelo sistema operacional pode não aparecer em `falhas.csv`.
 
-A configuração atual utiliza até 500 registros por bloco do TabPFN e todos os registros elegíveis de cada cenário para os demais modelos. Em hardware insuficiente, `executar_tabpfn=False` permite executar apenas os modelos tradicionais e a mediana com o novo desenho (54 avaliações e 9.504 previsões esperadas na base de referência). Nesse caso, a comparação fundacional permanece incompleta. Valide o tempo e a memória antes da execução completa; se alterar as amostras, repita todos os modelos de forma comparável.
+A configuração atual utiliza até 500 registros por bloco do TabPFN e todos os registros elegíveis de cada cenário para os demais modelos. Em hardware insuficiente, `executar_tabpfn=False` permite executar apenas os modelos tradicionais e a mediana com o novo desenho (18 avaliações e 3.168 previsões esperadas com somente A e os seis modelos/referências habilitados na base de referência). Nesse caso, a comparação fundacional permanece incompleta. Valide o tempo e a memória antes da execução completa; se alterar as amostras, repita todos os modelos de forma comparável.
 
 **Execução alternativa por scripts (Container, na raiz):**
 
@@ -377,7 +379,7 @@ cat results/metadados.json
 cat results/falhas.csv
 ```
 
-Se a nova execução completar todos os modelos com a mesma base de referência, espere 63 avaliações, 11.088 previsões, `tabpfn_solicitado: true` nos metadados e `falhas.csv` apenas com cabeçalho. As contagens podem variar com outra planilha ou auditoria de unidades. O README e as dependências gerados em `results/` não substituem os arquivos da raiz.
+Com somente A, todos os sete modelos habilitados e a mesma base de referência, espere 21 avaliações, 3.696 previsões, `tabpfn_solicitado: true` nos metadados e `falhas.csv` apenas com cabeçalho. As contagens podem variar com outra planilha ou auditoria de unidades. O README e as dependências gerados em `results/` não substituem os arquivos da raiz.
 
 Para encerrar, use `Ctrl+C` no terminal do Jupyter, confirme se solicitado e saia do shell (`exit`). Se não houver outras tarefas, execute `docker stop projeto-219044` no Linux. Para retomar, `docker start projeto-219044` e repita o acesso da seção 8.
 

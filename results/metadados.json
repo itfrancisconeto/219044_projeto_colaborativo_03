@@ -29,9 +29,12 @@
   "folds_externos": 3,
   "folds_internos": 2,
   "cenarios": {
-    "A": "superficial",
-    "B": "superficial + profundo",
-    "C": "mesmo n de A com profundos substituindo superficiais"
+    "A": "superficial"
+  },
+  "cenarios_ativos": {
+    "A": true,
+    "B": false,
+    "C": false
   },
   "python": "3.12.16",
   "sistema": "Linux-7.0.0-28-generic-x86_64-with-glibc2.41",
@@ -62,20 +65,6 @@
       "total": 4286
     },
     {
-      "fold": 1,
-      "cenario": "B",
-      "superficiais": 4286,
-      "profundos": 352,
-      "total": 4638
-    },
-    {
-      "fold": 1,
-      "cenario": "C",
-      "superficiais": 3934,
-      "profundos": 352,
-      "total": 4286
-    },
-    {
       "fold": 2,
       "cenario": "A",
       "superficiais": 4188,
@@ -83,42 +72,15 @@
       "total": 4188
     },
     {
-      "fold": 2,
-      "cenario": "B",
-      "superficiais": 4188,
-      "profundos": 352,
-      "total": 4540
-    },
-    {
-      "fold": 2,
-      "cenario": "C",
-      "superficiais": 3836,
-      "profundos": 352,
-      "total": 4188
-    },
-    {
       "fold": 3,
       "cenario": "A",
       "superficiais": 4176,
       "profundos": 0,
-      "total": 4176
-    },
-    {
-      "fold": 3,
-      "cenario": "B",
-      "superficiais": 4176,
-      "profundos": 352,
-      "total": 4528
-    },
-    {
-      "fold": 3,
-      "cenario": "C",
-      "superficiais": 3824,
-      "profundos": 352,
       "total": 4176
     }
   ],
-  "estrategia_amostragem": "A/B integrais por camada; C amostra superficiais por publicacao, sem reposicao",
+  "estrategia_amostragem": "A/B integrais por camada; C, se ativo, amostra superficiais por publicacao, sem reposicao",
+  "sensibilidade_profundidade": "intervalos profundos observados fora das publicacoes de teste, apenas covariaveis; extrapolacao para A",
   "tabpfn_max_registros_por_bloco": 500,
   "tabpfn_agregacao": "mean",
   "tabpfn_particionamento": "permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos",
@@ -147,11 +109,11 @@
   "metricas": "MAE, RMSE, R2, MAE_estudo",
   "status": "exploratório; unidade por registro e independência de campanhas pendentes; sem teste externo prospectivo",
   "modelos_folds_concluidos": {
-    "CatBoost": 9,
-    "LightGBM": 9,
-    "Mediana": 9,
-    "RF": 9,
-    "XGBoost": 9
+    "CatBoost": 3,
+    "LightGBM": 3,
+    "Mediana": 3,
+    "RF": 3,
+    "XGBoost": 3
   },
   "comparacao_por_estudo": "diferencas_por_estudo.csv e mae_global_por_estudo.csv"
 }

@@ -34,7 +34,7 @@ def resumir(ctx):
         """Calcula diferença de MAE na mesma partição de teste."""
         p = metricas.pivot(index=['modelo','fold'],columns='cenario',values='MAE').reindex(columns=['A','B','C'])
         p['B_menos_A'] = p.B-p.A; p['C_menos_A'] = p.C-p.A
-        return p.reset_index()
+        return p.dropna(subset=['B_menos_A','C_menos_A'], how='all').reset_index()
 
 
     def comparar_por_estudo():
@@ -43,7 +43,8 @@ def resumir(ctx):
         return p.groupby(['modelo','cenario','fold','grupo']).erro.mean().rename('MAE').reset_index()
 
     resumo = resumir_metricas(); deltas = comparar_cenarios(); erros_estudos = comparar_por_estudo()
-    display(resumo.round(3)); display(deltas.round(2))
+    display(resumo.round(3))
+    if not deltas.empty: display(deltas.round(2))
     for nome, tabela in [('resumo_metricas',resumo),('diferencas_pareadas',deltas),('mae_por_estudo',erros_estudos)]:
         tabela.to_csv(RESULTADOS/f'{nome}.csv',index=False)
     if not resumo.empty:
@@ -76,7 +77,7 @@ def comparar_publicacoes(ctx):
         """Compara erros A/B/C na mesma publicação de teste."""
         pares = tabela.pivot(index=['modelo','fold','grupo'],columns='cenario',values='MAE').reindex(columns=['A','B','C'])
         pares['B_menos_A'], pares['C_menos_A'] = pares.B-pares.A, pares.C-pares.A
-        return pares.reset_index()
+        return pares.dropna(subset=['B_menos_A','C_menos_A'], how='all').reset_index()
 
 
     def grafico_log(resumo):
@@ -85,7 +86,7 @@ def comparar_publicacoes(ctx):
         if tabela.empty: return
         tabela.plot.bar(figsize=(10,5),logy=True)
         plt.ylabel('MAE na escala corrigida (eixo log)')
-        plt.title('Comparação de cenários — escala logarítmica')
+        plt.title('Comparação de modelos — escala logarítmica')
         plt.tight_layout(); plt.savefig(RESULTADOS/'mae_cenarios_log.png',dpi=150); plt.show(); plt.close()
 
     pares_estudos = comparar_estudos(erros_estudos)
@@ -135,7 +136,9 @@ def exportar(ctx):
             'licenca_dados':'CC BY 4.0','licenca_codigo':'pendente', 'arquivo':identidade,
             'alvo':ALVO,'unidade':status_unidade,'limiar_cm':LIMIAR,'preditores':PREDITORES,
             'transformacao':'log1p, inversa expm1, métricas em escala original','seed':SEED,
-            'folds_externos':K_EXTERNO,'folds_internos':K_INTERNO,'cenarios':{'A':'superficial','B':'superficial + profundo','C':'mesmo n de A com profundos substituindo superficiais'},
+            'folds_externos':K_EXTERNO,'folds_internos':K_INTERNO,
+            'cenarios':{k:v for k,v in {'A':'superficial','B':'superficial + profundo','C':'mesmo n de A com profundos substituindo superficiais'}.items() if ctx['CENARIOS_ATIVOS'][k]},
+            'cenarios_ativos':ctx['CENARIOS_ATIVOS'],
             'python':platform.python_version(),'sistema':platform.platform(),'cpu':platform.processor(),
             'cpu_logicos':os.cpu_count(),'ram_GiB':psutil.virtual_memory().total/2**30,'gpu_disponivel_no_ambiente':gpu,'dispositivo_experimentos':'cpu',
             'bibliotecas': libs,
@@ -144,7 +147,8 @@ def exportar(ctx):
                  'profundos':int(r.profundos), 'total':int(r.n)}
                 for r in ctx['resumo_folds'].query("papel == 'treino'").itertuples(index=False)
             ],
-            'estrategia_amostragem': 'A/B integrais por camada; C amostra superficiais por publicacao, sem reposicao',
+            'estrategia_amostragem': 'A/B integrais por camada; C, se ativo, amostra superficiais por publicacao, sem reposicao',
+            'sensibilidade_profundidade': 'intervalos profundos observados fora das publicacoes de teste, apenas covariaveis; extrapolacao para A',
             'tabpfn_max_registros_por_bloco': ctx['TABPFN_MAX_REGISTROS'],
             'tabpfn_agregacao': ctx['TABPFN_AGREGACAO'],
             'tabpfn_particionamento': 'permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos',
@@ -173,7 +177,7 @@ def exportar(ctx):
 Fonte: Wu et al. (2026), https://doi.org/{DOI}, CC BY 4.0; preprint https://doi.org/{ARTIGO}. Atribuir autores e fontes primárias. Excel bruto não incluído.
 Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§0–19 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 0 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. Os modelos recebem os mesmos registros elegíveis de cada cenário. O TabPFN divide o treino em blocos disjuntos, processa cada bloco sequencialmente em CPU e combina as previsões pela média na escala original. A predição continua em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
 O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §12. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; não se exige igualdade com o arquivo oficial para esta execução autorizada.
-A/B/C e divisão por publicações: §13. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
+Cenários ativos e divisão por publicações: §13 e metadados.json. Comparações entre cenários só são preenchidas quando há pares disponíveis. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
 """,encoding='utf-8')
         compactar_resultados(RESULTADOS)
 
