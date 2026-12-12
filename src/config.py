@@ -29,7 +29,7 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         'LightGBM': True,
         'CatBoost': True,
         'MLP': False,
-        'TabPFN_v2': False
+        'TabPFN_v2': True
     }
 
     MODELOS_ATIVOS['TabPFN_v2'] = MODELOS_ATIVOS['TabPFN_v2'] and executar_tabpfn

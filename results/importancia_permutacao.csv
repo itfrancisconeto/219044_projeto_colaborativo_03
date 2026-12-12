@@ -1,7 +1,7 @@
 fold,cenario,modelo,atributo,repeticao,delta_MAE
 1,A,RF,profundidade,1,0.0
 1,A,RF,profundidade,2,0.0
-1,A,RF,profundidade,3,0.0
+1,A,RF,profundidade,3,1.8189894035458565e-12
 1,A,RF,faixa_tamanho,1,149.3693674562528
 1,A,RF,faixa_tamanho,2,317.92722489299376
 1,A,RF,faixa_tamanho,3,191.5106285468246
@@ -10,7 +10,7 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 1,A,RF,Land use,3,76.56112188872066
 1,A,RF,Sample pretreatment,1,0.22503874937501678
 1,A,RF,Sample pretreatment,2,0.1796500237105647
-1,A,RF,Sample pretreatment,3,0.23865698896588583
+1,A,RF,Sample pretreatment,3,0.23865698896406684
 1,A,RF,Identification and Quantification of MPs,1,292.37329496663006
 1,A,RF,Identification and Quantification of MPs,2,281.80838778364887
 1,A,RF,Identification and Quantification of MPs,3,-296.36187184959454
@@ -29,18 +29,18 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 2,A,RF,Identification and Quantification of MPs,1,-374.29114861038033
 2,A,RF,Identification and Quantification of MPs,2,-484.1193488950157
 2,A,RF,Identification and Quantification of MPs,3,-462.65332735527045
-3,A,RF,profundidade,1,-9.094947017729282e-13
-3,A,RF,profundidade,2,-9.094947017729282e-13
-3,A,RF,profundidade,3,0.0
-3,A,RF,faixa_tamanho,1,-412.7759911735684
-3,A,RF,faixa_tamanho,2,-754.4330183915545
-3,A,RF,faixa_tamanho,3,-844.4304309922982
-3,A,RF,Land use,1,23.486951720394245
-3,A,RF,Land use,2,17.528756138152858
-3,A,RF,Land use,3,10.361725549978473
-3,A,RF,Sample pretreatment,1,24.17003018980904
-3,A,RF,Sample pretreatment,2,18.18586490926009
-3,A,RF,Sample pretreatment,3,8.498550162895299
-3,A,RF,Identification and Quantification of MPs,1,-322.5345678234835
-3,A,RF,Identification and Quantification of MPs,2,253.10884573819294
-3,A,RF,Identification and Quantification of MPs,3,-20.011571276089853
+3,A,RF,profundidade,1,9.094947017729282e-13
+3,A,RF,profundidade,2,9.094947017729282e-13
+3,A,RF,profundidade,3,-2.7284841053187847e-12
+3,A,RF,faixa_tamanho,1,-412.7759911735675
+3,A,RF,faixa_tamanho,2,-754.4330183915536
+3,A,RF,faixa_tamanho,3,-844.4304309922991
+3,A,RF,Land use,1,23.486951720396974
+3,A,RF,Land use,2,17.528756138158315
+3,A,RF,Land use,3,10.361725549980292
+3,A,RF,Sample pretreatment,1,24.17003018980995
+3,A,RF,Sample pretreatment,2,18.185864909261
+3,A,RF,Sample pretreatment,3,8.498550162900756
+3,A,RF,Identification and Quantification of MPs,1,-322.5345678234826
+3,A,RF,Identification and Quantification of MPs,2,253.10884573819385
+3,A,RF,Identification and Quantification of MPs,3,-20.011571276088944

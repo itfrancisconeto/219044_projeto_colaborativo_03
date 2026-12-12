@@ -93,9 +93,9 @@
     "LightGBM": true,
     "CatBoost": true,
     "MLP": false,
-    "TabPFN_v2": false
+    "TabPFN_v2": true
   },
-  "tabpfn_solicitado": false,
+  "tabpfn_solicitado": true,
   "tabpfn_device": "cpu",
   "tabpfn_estimadores": 1,
   "tabpfn_threads": 2,
@@ -113,6 +113,7 @@
     "LightGBM": 3,
     "Mediana": 3,
     "RF": 3,
+    "TabPFN_v2": 3,
     "XGBoost": 3
   },
   "comparacao_por_estudo": "diferencas_por_estudo.csv e mae_global_por_estudo.csv"

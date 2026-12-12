@@ -1,6 +1,5 @@
 Base: 6197 registros e 297 publicações.
 Limiar 20 cm: 4669 superficiais, 530 profundos em 37 publicações e 615 de transição, com alvo numérico válido.
-Folds profundos: 97–140 registros por teste; 1–9 publicações por teste.
-Alternativa de três folds: 9–14 publicações por teste.
+Folds diagnósticos (3): 176–177 registros por teste; 9–14 publicações por teste.
 Viabilidade computacional preliminar: há grupos para validação, mas a concentração em poucos estudos pode distorcer os resultados. Não é prova de suficiência científica.
 Prioridades: confirmar arquivo e unidades, auditar dependência e duplicatas, discutir limiar, completude e viabilidade com especialista/professor antes de treinar. Nenhum resultado preditivo foi calculado.
