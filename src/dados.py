@@ -468,16 +468,43 @@ def validacao_preliminar(ctx):
 
 
     folds, suporte, alocacoes = construir_folds()
-    display(folds); display(suporte)
-    # Diagnóstico de alternativa com menos folds, sem escolher pelo desempenho.
     folds_3, suporte_3, _ = construir_folds(3)
-    print('Alternativa com três folds:')
-    display(folds_3)
+
+    K_EXTERNO = ctx['K_EXTERNO']
+    ativos = ctx['CENARIOS_ATIVOS']
+
+    if K_EXTERNO == N_FOLDS:
+        folds_exibidos, suporte_exibido = folds, suporte
+    elif K_EXTERNO == 3:
+        folds_exibidos, suporte_exibido = folds_3, suporte_3
+    else:
+        folds_exibidos, suporte_exibido, _ = construir_folds(K_EXTERNO)
+
+    colunas = ['fold']
+
+    if ativos['A']:
+        colunas += ['treino_A', 'estudos_treino_A']
+
+    if ativos['B']:
+        colunas += ['treino_B', 'profundos_treino_B', 'estudos_treino_B']
+
+    colunas += ['teste_profundo', 'estudos_teste']
+
+    print(f'Validação preliminar: {K_EXTERNO} folds.')
+    display(folds_exibidos[colunas])
+
+    if ativos['C']:
+        print('As quantidades definitivas do cenário C são apresentadas na seção 13.')
+
+    display(suporte_exibido.rename(columns={
+        'teste_sem_categoria_no_treino_A': 'teste_sem_categoria_nas_superficiais_elegiveis'
+    }))
 
     ctx.update({
         'alocacoes': alocacoes,
         'folds': folds,
         'folds_3': folds_3,
+        'folds_exibidos': folds_exibidos,
         'suporte': suporte,
     })
     return ctx
@@ -587,8 +614,7 @@ def concluir_eda(ctx):
     camadas = ctx['camadas']
     dados = ctx['dados']
     estudos = ctx['estudos']
-    folds = ctx['folds']
-    folds_3 = ctx['folds_3']
+    folds = ctx['folds_exibidos']
 
     # Atividade do professor — pp. 10, 17–19 e 24
 
@@ -599,9 +625,8 @@ def concluir_eda(ctx):
         return (f'Base: {len(dados)} registros e {len(estudos)} publicações.\n'
                 f'Limiar {LIMITE} cm: {camadas.loc["Superficial","alvos_validos"]} superficiais, '
                 f'{nprof} profundos em {nest} publicações e {camadas.loc["Transição","alvos_validos"]} de transição, com alvo numérico válido.\n'
-                f'Folds profundos: {folds.teste_profundo.min()}–{folds.teste_profundo.max()} registros por teste; '
+                f'Folds diagnósticos ({len(folds)}): {folds.teste_profundo.min()}–{folds.teste_profundo.max()} registros por teste; '
                 f'{folds.estudos_teste.min()}–{folds.estudos_teste.max()} publicações por teste.\n'
-                f'Alternativa de três folds: {folds_3.estudos_teste.min()}–{folds_3.estudos_teste.max()} publicações por teste.\n'
                 'Viabilidade computacional preliminar: há grupos para validação, mas a concentração em poucos estudos pode distorcer os resultados. Não é prova de suficiência científica.\n'
                 'Prioridades: confirmar arquivo e unidades, auditar dependência e duplicatas, discutir limiar, '
                 'completude e viabilidade com especialista/professor antes de treinar. Nenhum resultado preditivo foi calculado.')
