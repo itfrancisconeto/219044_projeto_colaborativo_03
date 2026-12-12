@@ -53,9 +53,77 @@
     "torch": "2.15.0",
     "psutil": "7.2.2"
   },
-  "treinamento_superficial": 375,
-  "treinamento_profundo": 125,
-  "estrategia_amostragem": "por publicacao, sem reposicao",
+  "treinamento_por_fold": [
+    {
+      "fold": 1,
+      "cenario": "A",
+      "superficiais": 4286,
+      "profundos": 0,
+      "total": 4286
+    },
+    {
+      "fold": 1,
+      "cenario": "B",
+      "superficiais": 4286,
+      "profundos": 352,
+      "total": 4638
+    },
+    {
+      "fold": 1,
+      "cenario": "C",
+      "superficiais": 3934,
+      "profundos": 352,
+      "total": 4286
+    },
+    {
+      "fold": 2,
+      "cenario": "A",
+      "superficiais": 4188,
+      "profundos": 0,
+      "total": 4188
+    },
+    {
+      "fold": 2,
+      "cenario": "B",
+      "superficiais": 4188,
+      "profundos": 352,
+      "total": 4540
+    },
+    {
+      "fold": 2,
+      "cenario": "C",
+      "superficiais": 3836,
+      "profundos": 352,
+      "total": 4188
+    },
+    {
+      "fold": 3,
+      "cenario": "A",
+      "superficiais": 4176,
+      "profundos": 0,
+      "total": 4176
+    },
+    {
+      "fold": 3,
+      "cenario": "B",
+      "superficiais": 4176,
+      "profundos": 352,
+      "total": 4528
+    },
+    {
+      "fold": 3,
+      "cenario": "C",
+      "superficiais": 3824,
+      "profundos": 352,
+      "total": 4176
+    }
+  ],
+  "estrategia_amostragem": "A/B integrais por camada; C amostra superficiais por publicacao, sem reposicao",
+  "tabpfn_max_registros_por_bloco": 500,
+  "tabpfn_agregacao": "mean",
+  "tabpfn_particionamento": "permutacao dos indices com seed + fold; array_split em blocos equilibrados e disjuntos",
+  "tabpfn_escala_agregacao": "original, apos inversao do alvo",
+  "tabpfn_tempos": "soma dos ajustes e das predicoes por bloco; exclui coleta de lixo",
   "tabpfn_solicitado": true,
   "tabpfn_device": "cpu",
   "tabpfn_estimadores": 1,
