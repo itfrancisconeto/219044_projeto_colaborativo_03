@@ -43,6 +43,8 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         ORDEM=['Superficial','Profunda','Transição','Pontual','Sem profundidade','Intervalo inválido'],
         VERSOES=versoes, ALVO='abundance_corrected', NUM=NUM, CAT=CAT, PREDITORES=NUM+CAT,
         LIMIAR=20, K_EXTERNO=3, K_INTERNO=2, N_JOBS=2,
+        QUANTIL_OUTLIERS=0.995,
+        PUBLICACOES_EXCLUIDAS=['E139', 'E048', 'E243', 'E271', 'E200', 'E276', 'E209', 'E089'],
         MODELOS_ATIVOS=MODELOS_ATIVOS,
         EXECUTAR_TABPFN=MODELOS_ATIVOS['TabPFN_v2'],
         CENARIOS_ATIVOS={'A': True, 'B': False, 'C': False},

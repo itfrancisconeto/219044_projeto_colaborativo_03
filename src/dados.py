@@ -286,7 +286,31 @@ def analisar_alvo(ctx):
     plt.figure(figsize=(8,3)); y_valido.hist(bins=40); plt.xlabel('Abundância numérica reportada'); plt.ylabel('Registros'); salvar_figura('alvo_original.png')
     plt.figure(figsize=(8,3)); np.log1p(y_valido).hist(bins=40); plt.xlabel('log(1 + abundância numérica)'); plt.ylabel('Registros'); salvar_figura('alvo_log_visual.png')
 
+    # Cauda superior da variável-alvo efetivamente utilizada nos modelos.
+    corrigida = valores[ctx['ALVO']]
+    validos = corrigida[corrigida.ge(0) & np.isfinite(corrigida)]
+    quantil = ctx['QUANTIL_OUTLIERS']
+    limite_outliers = validos.quantile(quantil)
+    outlier_extremo = corrigida.gt(limite_outliers) & np.isfinite(corrigida)
+    outliers = ctx['dados'].loc[outlier_extremo, ['ID', 'Title', ctx['sup'], ctx['inf'], alvo, 'CF']].copy()
+    outliers['grupo'] = ctx['grupo'][outlier_extremo]
+    outliers[ctx['ALVO']] = corrigida[outlier_extremo]
+    outliers = outliers.sort_values(ctx['ALVO'], ascending=False)
+    print(f'Outliers extremos (quantil {quantil:.1%}): {len(outliers)} registros; limite superior = {limite_outliers:.2f}.')
+    display(outliers)
+    plt.figure(figsize=(10, 4))
+    plt.scatter(ctx['dados'].loc[validos.index, 'ID'], np.log1p(validos), s=8, alpha=.35, label='Abundância corrigida')
+    plt.scatter(outliers.ID, np.log1p(outliers[ctx['ALVO']]), s=25, color='red', label='Outliers a excluir da base analítica')
+    plt.axhline(np.log1p(limite_outliers), color='red', linestyle='--', label=f'Quantil {quantil:.1%}')
+    plt.xlabel('ID da amostra'); plt.ylabel('log(1 + abundância corrigida)'); plt.legend()
+    salvar_figura('outliers_abundancia_corrigida.png')
+    outliers.to_csv(ctx['PASTA']/'eda_outliers_abundancia_corrigida.csv', index=False)
+
     ctx.update({
+        'outlier_extremo': outlier_extremo,
+        'criterio_outliers': {'alvo': ctx['ALVO'], 'quantil': quantil, 'limite_superior': float(limite_outliers),
+                             'regra': 'estritamente acima do quantil global dos valores corrigidos finitos e não negativos',
+                             'n_sinalizados': len(outliers), 'natureza': 'recorte exploratório pós-hoc, não validação de unidade'},
         'resumir_alvo': resumir_alvo,
         'resumo_alvo': resumo_alvo,
         'y': y,
@@ -569,7 +593,7 @@ def exportar_eda(ctx):
                 'unidade_alvo': 'itens/kg quando aplicável; unidade por registro a confirmar',
                 'criterios': 'alvo numérico finito e não negativo; intervalo positivo; superfície: inferior <= limiar; profunda: superior >= limiar; cruzamento: transição; grupos por publicação',
                 'preditores_candidatos': num+cat, 'coordenadas': 'somente diagnóstico',
-                'duplicatas': 'sinalizadas, não removidas', 'outliers': 'sinalizados, não removidos',
+                'duplicatas': 'sinalizadas, não removidas', 'outliers': ctx['criterio_outliers'],
                 'status': 'EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos'}
 
 
@@ -677,9 +701,16 @@ def consolidar(ctx):
         unidade_ok, status = verificar_unidades()
         auditoria = pd.DataFrame({'ID': dados.ID, 'grupo': grupo, 'camada': classe,
             'alvo_consistente': validar_alvo(), 'unidade_elegivel': unidade_ok,
-            'duplicata_sem_ID': dados.duplicated(subset=dados.columns.drop('ID'))})
+            'duplicata_sem_ID': dados.duplicated(subset=dados.columns.drop('ID')),
+            'outlier_extremo': ctx['outlier_extremo']})
         elegivel = (auditoria.alvo_consistente & auditoria.unidade_elegivel & grupo.notna()
                     & classe.isin(['Superficial','Profunda']) & ~auditoria.duplicata_sem_ID)
+        auditoria['excluido_por_outlier'] = elegivel & auditoria.outlier_extremo
+        elegivel = elegivel & ~auditoria.outlier_extremo
+
+        auditoria['excluido_por_publicacao'] = elegivel & grupo.isin(ctx['PUBLICACOES_EXCLUIDAS'])
+        elegivel = elegivel & ~auditoria.excluido_por_publicacao
+
         auditoria['incluido'] = elegivel
         base = dados.loc[elegivel, ['ID']+PREDITORES].copy()
         base[NUM] = valores.loc[elegivel, NUM]
@@ -695,6 +726,9 @@ def consolidar(ctx):
     base, auditoria_base, status_unidade = consolidar_base()
     X, Y, G = base[PREDITORES], base[ALVO], base.grupo
     print('Unidade:', status_unidade)
+    print('Registros elegíveis excluídos por outlier extremo:', int(auditoria_base.excluido_por_outlier.sum()))
+    print('Publicações excluídas:', ctx['PUBLICACOES_EXCLUIDAS'])
+    print('Registros excluídos por publicação:', int(auditoria_base.excluido_por_publicacao.sum()))
     display(base.groupby('camada').agg(registros=('ID','size'), estudos=('grupo','nunique')))
     display((base.groupby('camada')[PREDITORES].count().div(base.groupby('camada').size(), axis=0)*100).T.round(1))
     auditoria_base.to_csv(RESULTADOS/'auditoria_base.csv', index=False)

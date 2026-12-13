@@ -24,6 +24,26 @@
     "Sample pretreatment",
     "Identification and Quantification of MPs"
   ],
+  "outliers": {
+    "alvo": "abundance_corrected",
+    "quantil": 0.995,
+    "limite_superior": 322798.8799999951,
+    "regra": "estritamente acima do quantil global dos valores corrigidos finitos e não negativos",
+    "n_sinalizados": 30,
+    "natureza": "recorte exploratório pós-hoc, não validação de unidade",
+    "n_excluidos_elegiveis": 29
+  },
+  "publicacoes_excluidas": [
+    "E139",
+    "E048",
+    "E243",
+    "E271",
+    "E200",
+    "E276",
+    "E209",
+    "E089"
+  ],
+  "n_excluidos_por_publicacao": 257,
   "transformacao": "log1p, inversa expm1, métricas em escala original",
   "seed": 42,
   "folds_externos": 3,
@@ -60,23 +80,23 @@
     {
       "fold": 1,
       "cenario": "A",
-      "superficiais": 4286,
+      "superficiais": 4203,
       "profundos": 0,
-      "total": 4286
+      "total": 4203
     },
     {
       "fold": 2,
       "cenario": "A",
-      "superficiais": 4188,
+      "superficiais": 4078,
       "profundos": 0,
-      "total": 4188
+      "total": 4078
     },
     {
       "fold": 3,
       "cenario": "A",
-      "superficiais": 4176,
+      "superficiais": 4088,
       "profundos": 0,
-      "total": 4176
+      "total": 4088
     }
   ],
   "estrategia_amostragem": "A/B integrais por camada; C, se ativo, amostra superficiais por publicacao, sem reposicao",
@@ -111,9 +131,9 @@
     "habilitado": true,
     "protocolo": "mesmas publicacoes de teste; mesmos ajustes; resultados separados do teste profundo principal",
     "registros_por_fold": {
-      "1": 123,
-      "2": 221,
-      "3": 233
+      "1": 70,
+      "2": 195,
+      "3": 185
     },
     "tempo_predicao": "metricas_superficiais.csv registra custo adicional, sem novo ajuste"
   },

@@ -2,45 +2,45 @@ fold,cenario,modelo,atributo,repeticao,delta_MAE
 1,A,RF,profundidade,1,0.0
 1,A,RF,profundidade,2,0.0
 1,A,RF,profundidade,3,0.0
-1,A,RF,faixa_tamanho,1,149.3693674562528
-1,A,RF,faixa_tamanho,2,317.92722489299376
-1,A,RF,faixa_tamanho,3,191.5106285468264
-1,A,RF,Land use,1,102.91189829454743
-1,A,RF,Land use,2,93.2727551580465
-1,A,RF,Land use,3,76.56112188872066
-1,A,RF,Sample pretreatment,1,0.22503874937501678
-1,A,RF,Sample pretreatment,2,0.1796500237105647
-1,A,RF,Sample pretreatment,3,0.23865698896406684
-1,A,RF,Identification and Quantification of MPs,1,292.37329496663006
-1,A,RF,Identification and Quantification of MPs,2,281.80838778364887
-1,A,RF,Identification and Quantification of MPs,3,-296.36187184959454
+1,A,RF,faixa_tamanho,1,0.0
+1,A,RF,faixa_tamanho,2,6.821210263296962e-13
+1,A,RF,faixa_tamanho,3,0.0
+1,A,RF,Land use,1,96.06067138308549
+1,A,RF,Land use,2,116.15467363052699
+1,A,RF,Land use,3,110.70114459910405
+1,A,RF,Sample pretreatment,1,0.0
+1,A,RF,Sample pretreatment,2,0.0
+1,A,RF,Sample pretreatment,3,0.0
+1,A,RF,Identification and Quantification of MPs,1,0.0
+1,A,RF,Identification and Quantification of MPs,2,0.0
+1,A,RF,Identification and Quantification of MPs,3,0.0
 2,A,RF,profundidade,1,0.0
-2,A,RF,profundidade,2,0.0
+2,A,RF,profundidade,2,4.547473508864641e-13
 2,A,RF,profundidade,3,0.0
-2,A,RF,faixa_tamanho,1,563.8219131330698
-2,A,RF,faixa_tamanho,2,1119.6442551191649
-2,A,RF,faixa_tamanho,3,789.3367763094575
-2,A,RF,Land use,1,72.68746251695484
-2,A,RF,Land use,2,93.49396000920024
-2,A,RF,Land use,3,110.32745030260048
-2,A,RF,Sample pretreatment,1,-33.74492474260478
-2,A,RF,Sample pretreatment,2,9.052169285732816
-2,A,RF,Sample pretreatment,3,9.09206006578097
-2,A,RF,Identification and Quantification of MPs,1,-374.29114861038033
-2,A,RF,Identification and Quantification of MPs,2,-484.1193488950157
-2,A,RF,Identification and Quantification of MPs,3,-462.65332735527045
-3,A,RF,profundidade,1,3.637978807091713e-12
-3,A,RF,profundidade,2,-1.8189894035458565e-12
-3,A,RF,profundidade,3,9.094947017729282e-13
-3,A,RF,faixa_tamanho,1,-412.7759911735684
-3,A,RF,faixa_tamanho,2,-754.4330183915536
-3,A,RF,faixa_tamanho,3,-844.4304309922964
-3,A,RF,Land use,1,23.486951720396974
-3,A,RF,Land use,2,17.528756138155586
-3,A,RF,Land use,3,10.361725549979383
-3,A,RF,Sample pretreatment,1,24.17003018980995
-3,A,RF,Sample pretreatment,2,18.18586490926191
-3,A,RF,Sample pretreatment,3,8.49855016289348
-3,A,RF,Identification and Quantification of MPs,1,-322.5345678234826
-3,A,RF,Identification and Quantification of MPs,2,253.10884573819385
-3,A,RF,Identification and Quantification of MPs,3,-20.011571276088944
+2,A,RF,faixa_tamanho,1,269.0798178328664
+2,A,RF,faixa_tamanho,2,74.32907377157903
+2,A,RF,faixa_tamanho,3,35.96839043151999
+2,A,RF,Land use,1,-6.874285524971128
+2,A,RF,Land use,2,-27.75230102826754
+2,A,RF,Land use,3,-0.8771110740528911
+2,A,RF,Sample pretreatment,1,-37.41025341511249
+2,A,RF,Sample pretreatment,2,-8.34883775782987
+2,A,RF,Sample pretreatment,3,52.572887159082256
+2,A,RF,Identification and Quantification of MPs,1,187.05101280404642
+2,A,RF,Identification and Quantification of MPs,2,250.69740572566843
+2,A,RF,Identification and Quantification of MPs,3,332.2565779957881
+3,A,RF,profundidade,1,4.547473508864641e-13
+3,A,RF,profundidade,2,4.547473508864641e-13
+3,A,RF,profundidade,3,2.2737367544323206e-13
+3,A,RF,faixa_tamanho,1,327.19458862041415
+3,A,RF,faixa_tamanho,2,363.45347090665814
+3,A,RF,faixa_tamanho,3,218.39428746002045
+3,A,RF,Land use,1,42.279101623743145
+3,A,RF,Land use,2,37.300996901223016
+3,A,RF,Land use,3,21.51915773132896
+3,A,RF,Sample pretreatment,1,68.73514570224575
+3,A,RF,Sample pretreatment,2,47.27116809482777
+3,A,RF,Sample pretreatment,3,76.67164382905639
+3,A,RF,Identification and Quantification of MPs,1,-148.32712717062668
+3,A,RF,Identification and Quantification of MPs,2,-42.93162267753564
+3,A,RF,Identification and Quantification of MPs,3,-56.48483291319371

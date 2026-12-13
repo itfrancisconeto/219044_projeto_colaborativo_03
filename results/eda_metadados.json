@@ -71,6 +71,13 @@
   ],
   "coordenadas": "somente diagnóstico",
   "duplicatas": "sinalizadas, não removidas",
-  "outliers": "sinalizados, não removidos",
+  "outliers": {
+    "alvo": "abundance_corrected",
+    "quantil": 0.995,
+    "limite_superior": 322798.8799999951,
+    "regra": "estritamente acima do quantil global dos valores corrigidos finitos e não negativos",
+    "n_sinalizados": 30,
+    "natureza": "recorte exploratório pós-hoc, não validação de unidade"
+  },
   "status": "EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos"
 }
