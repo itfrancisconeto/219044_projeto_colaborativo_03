@@ -31,6 +31,8 @@ class TestePipeline(TestCase):
         self.assertIn('Latitude', c['PREDITORES'])
         self.assertIn('Longitude', c['PREDITORES'])
         self.assertEqual(c['EXECUTAR_TABPFN'], c['MODELOS_ATIVOS']['TabPFN_v2'])
+        self.assertTrue(c['USAR_BLOCOS_MODELOS_TRADICIONAIS'])
+        self.assertEqual(c['TRADICIONAIS_MAX_REGISTROS'], 500)
         self.assertEqual(c['TABPFN_MAX_REGISTROS'], 500)
         self.assertEqual(c['TABPFN_AGREGACAO'], 'mean')
         self.assertEqual(set(c['CENARIOS_ATIVOS']), set('ABC'))
@@ -235,3 +237,24 @@ class TestePipeline(TestCase):
         with ZipFile(compactar_resultados(p)) as z:
             self.assertIn('resumo_metricas.csv',z.namelist())
             self.assertNotIn('eda_teste.csv',z.namelist())
+
+    def test_blocos_tradicionais(self):
+        from sklearn.dummy import DummyRegressor
+
+        X = pd.DataFrame({'x': np.arange(1201)})
+        y = pd.Series(np.arange(1201, dtype=float))
+
+        modelo = modelos.EnsembleTradicional(
+            DummyRegressor(strategy='mean'), 500, 43
+        ).fit(X, y)
+
+        blocos = np.array_split(
+            np.random.default_rng(43).permutation(len(X)), 3
+        )
+
+        esperado = np.mean([y.iloc[b].mean() for b in blocos])
+
+        self.assertEqual(modelo.tamanhos_blocos_, [401, 400, 400])
+        np.testing.assert_allclose(
+            modelo.predict(X.iloc[:10]), esperado
+        )

@@ -18,11 +18,50 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.neural_network import MLPRegressor
 from sklearn.dummy import DummyRegressor
-from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.base import BaseEstimator, RegressorMixin, clone
 from xgboost import XGBRegressor
 from lightgbm import LGBMRegressor
 from catboost import CatBoostRegressor
 from .config import configuracao_modelos
+
+class EnsembleTradicional(RegressorMixin, BaseEstimator):
+    """Ajusta modelos independentes em blocos disjuntos e agrega previsões."""
+
+    def __init__(self, estimador, max_registros=500, seed=42):
+        self.estimador = estimador
+        self.max_registros = max_registros
+        self.seed = seed
+
+    def fit(self, X, y):
+        if self.max_registros < 1 or not len(X):
+            raise ValueError('Tamanho de bloco ou treino inválido.')
+
+        rng = np.random.default_rng(self.seed)
+        n = (len(X) + self.max_registros - 1) // self.max_registros
+        blocos = np.array_split(rng.permutation(len(X)), n)
+
+        self.modelos_ = []
+        self.tamanhos_blocos_ = [len(b) for b in blocos]
+
+        for bloco in blocos:
+            modelo = clone(self.estimador)
+            modelo.fit(X.iloc[bloco], y.iloc[bloco])
+            self.modelos_.append(modelo)
+
+        return self
+
+    def predict(self, X):
+        soma = np.zeros(len(X), dtype=float)
+
+        for modelo in self.modelos_:
+            pred = modelo.predict(X)
+
+            if pred.shape != soma.shape or not np.isfinite(pred).all():
+                raise ValueError('Previsões inválidas em um bloco tradicional.')
+
+            soma += pred
+
+        return soma / len(self.modelos_)
 
 
 def preparar_modelos(ctx):
@@ -200,17 +239,63 @@ def treinar(ctx, progresso=False):
                 'R2':r2_score(y,pred), 'MAE_estudo':err.groupby('grupo').erro.mean().mean()}
 
 
-    def ajustar_modelo(nome, treino):
+    def ajustar_modelo(nome, treino, fold):
         """Busca hiperparâmetros no treino por grupos e retorna modelo ajustado."""
         if nome == 'Mediana':
             model = DummyRegressor(**configuracao['Mediana']['parametros']).fit(X.iloc[treino], Y.iloc[treino])
             return model, {}, 1, np.nan
+
         estimador, grade = modelos_tradicionais()[nome]
         grade = {'reg__regressor__'+k:v for k,v in grade.items()}
-        busca = GridSearchCV(pipeline(estimador), grade, cv=GroupKFold(K_INTERNO),
-                             **configuracao['GridSearchCV'])
-        busca.fit(X.iloc[treino], Y.iloc[treino], groups=G.iloc[treino])
-        return busca.best_estimator_, busca.best_params_, len(busca.cv_results_['params'])*K_INTERNO+1, -busca.best_score_
+
+        modelo = pipeline(estimador)
+        usar_blocos = ctx['USAR_BLOCOS_MODELOS_TRADICIONAIS']
+        cv = GroupKFold(K_INTERNO)
+
+        if usar_blocos:
+            max_registros = ctx['TRADICIONAIS_MAX_REGISTROS']
+            modelo = EnsembleTradicional(
+                modelo, max_registros, ctx['SEED'] + fold
+            )
+            grade = {'estimador__'+k:v for k,v in grade.items()}
+
+        busca = GridSearchCV(
+            modelo, grade, cv=cv,
+            **configuracao['GridSearchCV']
+        )
+
+        busca.fit(
+            X.iloc[treino],
+            Y.iloc[treino],
+            groups=G.iloc[treino]
+        )
+
+        melhor = busca.best_estimator_
+        params = busca.best_params_.copy()
+        n_candidatos = len(busca.cv_results_['params'])
+        n_ajustes = n_candidatos*K_INTERNO+1
+
+        if usar_blocos:
+            tamanhos = melhor.tamanhos_blocos_
+
+            n_blocos_cv = sum(
+                (len(t)+max_registros-1)//max_registros
+                for t, _ in cv.split(
+                    X.iloc[treino], Y.iloc[treino], G.iloc[treino]
+                )
+            )
+
+            n_ajustes = n_candidatos*n_blocos_cv + len(tamanhos)
+
+            params.update(
+                n_blocos=len(tamanhos),
+                tamanhos_blocos=tamanhos,
+                max_registros_por_bloco=max_registros,
+                agregacao='mean',
+                seed_blocos=ctx['SEED']+fold
+            )
+
+        return melhor, params, n_ajustes, -busca.best_score_
 
 
     def executar_ajuste(fold, cenario, nome, treino, teste, progresso_blocos=None):
@@ -243,7 +328,7 @@ def treinar(ctx, progresso=False):
             }
         else:
             t = perf_counter()
-            model, params, n_ajustes, mae_cv = ajustar_modelo(nome, treino)
+            model, params, n_ajustes, mae_cv = ajustar_modelo(nome, treino, fold)
             tempo_treino = perf_counter() - t
             t = perf_counter()
             pred = model.predict(X.iloc[teste])

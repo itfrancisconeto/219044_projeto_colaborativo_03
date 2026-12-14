@@ -49,6 +49,9 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         MODELOS_ATIVOS=MODELOS_ATIVOS,
         EXECUTAR_TABPFN=MODELOS_ATIVOS['TabPFN_v2'],
         CENARIOS_ATIVOS={'A': True, 'B': False, 'C': False},
+        # Configuração dos modelos tradicionais.
+        USAR_BLOCOS_MODELOS_TRADICIONAIS=True,
+        TRADICIONAIS_MAX_REGISTROS=500,
         # Configuração do TabPFN para CPU.
         TABPFN_MAX_REGISTROS=500,
         TABPFN_AGREGACAO='mean',

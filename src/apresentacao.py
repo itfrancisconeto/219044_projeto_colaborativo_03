@@ -45,6 +45,8 @@ def descrever(ctx, etapa):
             linhas.append('**Mediana:** referência sem preditores, na escala original.')
         if tradicionais:
             linhas.append('**Modelos tradicionais:** ' + ', '.join(ROTULOS[m] for m in tradicionais) + '. Busca de hiperparâmetros por publicação, somente no treino, seguida de refit.')
+        if tradicionais and ctx['USAR_BLOCOS_MODELOS_TRADICIONAIS']:
+            linhas.append(f'Modelos tradicionais: blocos disjuntos de até {ctx["TRADICIONAIS_MAX_REGISTROS"]} registros, inclusive na validação interna; média das previsões na escala original.')
         if tradicionais or 'TabPFN_v2' in modelos:
             linhas.append(
                 'Imputação, escala e one-hot ajustados no treino; ' +

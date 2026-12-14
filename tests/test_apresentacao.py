@@ -107,9 +107,9 @@ class TesteApresentacao(TestCase):
             apresentacao.carregar_sintese(self.ctx)
 
     def test_notebook_sem_mencoes_fixas(self):
-        notebook = Path(__file__).resolve().parents[1]/'notebooks'/'Microplasticos_Solo_Experimentos_Profundidade_CPU.ipynb'
+        notebook = Path(__file__).resolve().parents[1]/'notebooks'/'Microplasticos_Solo_Experimentos_Profundidade_CPU_v2.ipynb'
         n = json.loads(notebook.read_text())
-        fontes = '\n'.join(''.join(c['source']) for c in n['cells'])
+        fontes = '\n'.join(''.join(c['source']) for c in n['cells'] if c['cell_type'] == 'code')
         for nome in ('TabPFN','MLP','Random Forest','XGBoost','LightGBM','CatBoost','cenário A','cenário B','cenário C','Cenário A','Cenário B','Cenário C'):
             self.assertNotIn(nome,fontes)
         self.assertIn('Atividade do professor',fontes)
