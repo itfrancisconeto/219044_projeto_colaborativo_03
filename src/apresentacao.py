@@ -46,7 +46,12 @@ def descrever(ctx, etapa):
         if tradicionais:
             linhas.append('**Modelos tradicionais:** ' + ', '.join(ROTULOS[m] for m in tradicionais) + '. Busca de hiperparâmetros por publicação, somente no treino, seguida de refit.')
         if tradicionais or 'TabPFN_v2' in modelos:
-            linhas.append('Imputação, escala e one-hot ajustados no treino; transformação logarítmica do alvo e inversão na predição.')
+            linhas.append(
+                'Imputação, escala e one-hot ajustados no treino; ' +
+                ('transformação logarítmica do alvo e inversão na predição.'
+                if ctx['USAR_LOG_ALVO']
+                else 'alvo mantido na escala original.')
+            )
         if 'TabPFN_v2' in modelos:
             linhas.append(f'**TabPFN v2** ([Hollmann et al., 2025](https://doi.org/10.1038/s41586-024-08328-6)): pesos pré-treinados, sem fine-tuning ou busca; CPU, {ctx["TABPFN_ESTIMADORES"]} estimador(es) por bloco disjunto de até {ctx["TABPFN_MAX_REGISTROS"]} registros. Média das previsões na escala original; não é treino incremental.')
     elif etapa == 'treinamento':

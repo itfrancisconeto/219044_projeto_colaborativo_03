@@ -1176,23 +1176,23 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 1175,E255,Superficial,True,True,False,False,False,False,True
 1176,E255,Superficial,True,True,False,False,False,False,True
 1177,E255,Superficial,True,True,False,False,False,False,True
-1178,E126,Superficial,True,True,False,False,False,False,True
-1179,E126,Superficial,True,True,False,True,True,False,False
-1180,E126,Superficial,True,True,False,True,True,False,False
-1181,E126,Superficial,True,True,False,False,False,False,True
-1182,E126,Superficial,True,True,False,True,True,False,False
-1183,E126,Superficial,True,True,False,False,False,False,True
-1184,E126,Superficial,True,True,False,True,True,False,False
-1185,E126,Superficial,True,True,False,True,True,False,False
-1186,E126,Superficial,True,True,False,True,True,False,False
-1187,E126,Superficial,True,True,False,True,True,False,False
-1188,E126,Superficial,True,True,False,True,True,False,False
-1189,E126,Superficial,True,True,False,False,False,False,True
-1190,E126,Superficial,True,True,False,True,True,False,False
-1191,E126,Superficial,True,True,False,False,False,False,True
-1192,E126,Superficial,True,True,False,False,False,False,True
-1193,E126,Superficial,True,True,False,False,False,False,True
-1194,E126,Superficial,True,True,False,False,False,False,True
+1178,E126,Superficial,True,True,False,False,False,True,False
+1179,E126,Superficial,True,True,False,False,False,True,False
+1180,E126,Superficial,True,True,False,False,False,True,False
+1181,E126,Superficial,True,True,False,False,False,True,False
+1182,E126,Superficial,True,True,False,False,False,True,False
+1183,E126,Superficial,True,True,False,False,False,True,False
+1184,E126,Superficial,True,True,False,False,False,True,False
+1185,E126,Superficial,True,True,False,False,False,True,False
+1186,E126,Superficial,True,True,False,False,False,True,False
+1187,E126,Superficial,True,True,False,False,False,True,False
+1188,E126,Superficial,True,True,False,False,False,True,False
+1189,E126,Superficial,True,True,False,False,False,True,False
+1190,E126,Superficial,True,True,False,False,False,True,False
+1191,E126,Superficial,True,True,False,False,False,True,False
+1192,E126,Superficial,True,True,False,False,False,True,False
+1193,E126,Superficial,True,True,False,False,False,True,False
+1194,E126,Superficial,True,True,False,False,False,True,False
 1195,E106,Sem profundidade,True,True,False,False,False,False,False
 1196,E106,Sem profundidade,True,True,False,False,False,False,False
 1197,E106,Sem profundidade,True,True,False,False,False,False,False
@@ -4466,9 +4466,9 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 4465,E138,Profunda,True,True,False,False,False,False,True
 4466,E200,Superficial,True,True,False,False,False,True,False
 4467,E200,Transição,True,True,False,False,False,False,False
-4468,E200,Profunda,True,True,False,True,True,False,False
-4469,E200,Profunda,True,True,False,True,True,False,False
-4470,E200,Profunda,True,True,False,True,True,False,False
+4468,E200,Profunda,True,True,False,False,False,True,False
+4469,E200,Profunda,True,True,False,False,False,True,False
+4470,E200,Profunda,True,True,False,False,False,True,False
 4471,E200,Profunda,True,True,False,False,False,True,False
 4472,E200,Profunda,True,True,False,False,False,True,False
 4473,E200,Profunda,True,True,False,False,False,True,False
@@ -4623,7 +4623,7 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 4622,E266,Superficial,True,True,False,False,False,False,True
 4623,E214,Sem profundidade,True,True,False,False,False,False,False
 4624,E214,Sem profundidade,True,True,False,False,False,False,False
-4625,E214,Sem profundidade,True,True,False,True,False,False,False
+4625,E214,Sem profundidade,True,True,False,False,False,False,False
 4626,E224,Superficial,True,True,False,False,False,False,True
 4627,E224,Superficial,True,True,False,False,False,False,True
 4628,E224,Superficial,True,True,False,False,False,False,True
@@ -5992,28 +5992,28 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 5991,E007,Superficial,True,True,False,False,False,False,True
 5992,E007,Superficial,True,True,False,False,False,False,True
 5993,E007,Superficial,True,True,False,False,False,False,True
-5994,E139,Superficial,True,True,False,True,True,False,False
-5995,E139,Superficial,True,True,False,True,True,False,False
-5996,E139,Superficial,True,True,False,True,True,False,False
-5997,E139,Superficial,True,True,False,True,True,False,False
+5994,E139,Superficial,True,True,False,False,False,True,False
+5995,E139,Superficial,True,True,False,False,False,True,False
+5996,E139,Superficial,True,True,False,False,False,True,False
+5997,E139,Superficial,True,True,False,False,False,True,False
 5998,E139,Superficial,True,True,False,False,False,True,False
-5999,E139,Superficial,True,True,False,True,True,False,False
-6000,E139,Superficial,True,True,False,True,True,False,False
-6001,E139,Superficial,True,True,False,True,True,False,False
+5999,E139,Superficial,True,True,False,False,False,True,False
+6000,E139,Superficial,True,True,False,False,False,True,False
+6001,E139,Superficial,True,True,False,False,False,True,False
 6002,E139,Superficial,True,True,False,False,False,True,False
 6003,E139,Superficial,True,True,False,False,False,True,False
 6004,E139,Superficial,True,True,False,False,False,True,False
 6005,E139,Superficial,True,True,False,False,False,True,False
-6006,E139,Superficial,True,True,False,True,True,False,False
+6006,E139,Superficial,True,True,False,False,False,True,False
 6007,E139,Superficial,True,True,False,False,False,True,False
 6008,E139,Superficial,True,True,False,False,False,True,False
 6009,E139,Superficial,True,True,False,False,False,True,False
 6010,E139,Superficial,True,True,False,False,False,True,False
-6011,E139,Superficial,True,True,False,True,True,False,False
+6011,E139,Superficial,True,True,False,False,False,True,False
 6012,E139,Superficial,True,True,False,False,False,True,False
 6013,E139,Superficial,True,True,False,False,False,True,False
-6014,E139,Superficial,True,True,False,True,True,False,False
-6015,E139,Superficial,True,True,False,True,True,False,False
+6014,E139,Superficial,True,True,False,False,False,True,False
+6015,E139,Superficial,True,True,False,False,False,True,False
 6016,E139,Superficial,True,True,False,False,False,True,False
 6017,E139,Superficial,True,True,False,False,False,True,False
 6018,E139,Superficial,True,True,False,False,False,True,False
@@ -6023,7 +6023,7 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 6022,E139,Profunda,True,True,False,False,False,True,False
 6023,E139,Profunda,True,True,False,False,False,True,False
 6024,E139,Profunda,True,True,False,False,False,True,False
-6025,E139,Profunda,True,True,False,True,True,False,False
+6025,E139,Profunda,True,True,False,False,False,True,False
 6026,E139,Profunda,True,True,False,False,False,True,False
 6027,E139,Profunda,True,True,False,False,False,True,False
 6028,E139,Profunda,True,True,False,False,False,True,False
@@ -6034,7 +6034,7 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 6033,E139,Profunda,True,True,False,False,False,True,False
 6034,E139,Profunda,True,True,False,False,False,True,False
 6035,E139,Profunda,True,True,False,False,False,True,False
-6036,E139,Profunda,True,True,False,True,True,False,False
+6036,E139,Profunda,True,True,False,False,False,True,False
 6037,E139,Profunda,True,True,False,False,False,True,False
 6038,E139,Profunda,True,True,False,False,False,True,False
 6039,E139,Profunda,True,True,False,False,False,True,False
@@ -6167,10 +6167,10 @@ ID,grupo,camada,alvo_consistente,unidade_elegivel,duplicata_sem_ID,outlier_extre
 6166,E165,Superficial,True,True,False,False,False,False,True
 6167,E165,Superficial,True,True,False,False,False,False,True
 6168,E165,Superficial,True,True,False,False,False,False,True
-6169,E243,Superficial,True,True,False,True,True,False,False
-6170,E243,Superficial,True,True,False,True,True,False,False
-6171,E243,Superficial,True,True,False,True,True,False,False
-6172,E243,Superficial,True,True,False,True,True,False,False
+6169,E243,Superficial,True,True,False,False,False,True,False
+6170,E243,Superficial,True,True,False,False,False,True,False
+6171,E243,Superficial,True,True,False,False,False,True,False
+6172,E243,Superficial,True,True,False,False,False,True,False
 6173,E243,Profunda,True,True,False,False,False,True,False
 6174,E243,Profunda,True,True,False,False,False,True,False
 6175,E120,Transição,True,True,False,False,False,False,False

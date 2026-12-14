@@ -20,18 +20,20 @@
     "Lower depth (cm)",
     "Size min(μm)",
     "Size max(μm)",
+    "Latitude",
+    "Longitude",
     "Land use",
     "Sample pretreatment",
     "Identification and Quantification of MPs"
   ],
   "outliers": {
     "alvo": "abundance_corrected",
-    "quantil": 0.995,
-    "limite_superior": 322798.8799999951,
+    "quantil": 1.0,
+    "limite_superior": 29329556.3105326,
     "regra": "estritamente acima do quantil global dos valores corrigidos finitos e não negativos",
-    "n_sinalizados": 30,
+    "n_sinalizados": 0,
     "natureza": "recorte exploratório pós-hoc, não validação de unidade",
-    "n_excluidos_elegiveis": 29
+    "n_excluidos_elegiveis": 0
   },
   "publicacoes_excluidas": [
     "E139",
@@ -41,10 +43,11 @@
     "E200",
     "E276",
     "E209",
-    "E089"
+    "E089",
+    "E126"
   ],
-  "n_excluidos_por_publicacao": 257,
-  "transformacao": "log1p, inversa expm1, métricas em escala original",
+  "n_excluidos_por_publicacao": 294,
+  "transformacao": "sem transformação, métricas em escala original",
   "seed": 42,
   "folds_externos": 3,
   "folds_internos": 2,
@@ -80,23 +83,23 @@
     {
       "fold": 1,
       "cenario": "A",
-      "superficiais": 4203,
+      "superficiais": 4195,
       "profundos": 0,
-      "total": 4203
+      "total": 4195
     },
     {
       "fold": 2,
       "cenario": "A",
-      "superficiais": 4078,
+      "superficiais": 4070,
       "profundos": 0,
-      "total": 4078
+      "total": 4070
     },
     {
       "fold": 3,
       "cenario": "A",
-      "superficiais": 4088,
+      "superficiais": 4080,
       "profundos": 0,
-      "total": 4088
+      "total": 4080
     }
   ],
   "estrategia_amostragem": "A/B integrais por camada; C, se ativo, amostra superficiais por publicacao, sem reposicao",

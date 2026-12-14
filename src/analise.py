@@ -209,7 +209,12 @@ def exportar(ctx):
             'outliers': {**ctx['criterio_outliers'], 'n_excluidos_elegiveis': int(ctx['auditoria_base'].excluido_por_outlier.sum())},
             'publicacoes_excluidas': ctx['PUBLICACOES_EXCLUIDAS'],
             'n_excluidos_por_publicacao': int(ctx['auditoria_base'].excluido_por_publicacao.sum()),
-            'transformacao':'log1p, inversa expm1, métricas em escala original','seed':SEED,
+            'transformacao': (
+                'log1p, inversa expm1, métricas em escala original'
+                if ctx['USAR_LOG_ALVO']
+                else 'sem transformação, métricas em escala original'
+            ),
+            'seed':SEED,
             'folds_externos':K_EXTERNO,'folds_internos':K_INTERNO,
             'cenarios':{k:v for k,v in {'A':'superficial','B':'superficial + profundo','C':'mesmo n de A com profundos substituindo superficiais'}.items() if ctx['CENARIOS_ATIVOS'][k]},
             'cenarios_ativos':ctx['CENARIOS_ATIVOS'],

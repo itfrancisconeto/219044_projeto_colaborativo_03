@@ -73,10 +73,10 @@
   "duplicatas": "sinalizadas, não removidas",
   "outliers": {
     "alvo": "abundance_corrected",
-    "quantil": 0.995,
-    "limite_superior": 322798.8799999951,
+    "quantil": 1.0,
+    "limite_superior": 29329556.3105326,
     "regra": "estritamente acima do quantil global dos valores corrigidos finitos e não negativos",
-    "n_sinalizados": 30,
+    "n_sinalizados": 0,
     "natureza": "recorte exploratório pós-hoc, não validação de unidade"
   },
   "status": "EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos"

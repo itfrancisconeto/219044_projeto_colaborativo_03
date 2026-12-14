@@ -13,8 +13,8 @@ Author,Autor da publicação,texto,grupo,string,0.0,excluído/diagnóstico
 Title,Título da publicação,texto,grupo,string,0.0,excluído/diagnóstico
 Journal,Periódico da publicação,texto,grupo,string,0.0,excluído/diagnóstico
 Location,Local de coleta reportado,texto,diagnóstico,string,0.0,excluído/diagnóstico
-Latitude,Latitude geográfica,graus,diagnóstico,float64,0.0,excluído/diagnóstico
-Longitude,Longitude geográfica,graus,diagnóstico,float64,0.0,excluído/diagnóstico
+Latitude,Latitude geográfica,graus,diagnóstico,float64,0.0,preditor
+Longitude,Longitude geográfica,graus,diagnóstico,float64,0.0,preditor
 Layer,Identificador/ordem de camada reportada,código,diagnóstico,float64,2.1139260932709374,excluído/diagnóstico
 Upper depth (cm),Limite superior da amostragem,cm,candidato,float64,4.227852186541875,preditor
 Lower depth (cm),Limite inferior da amostragem,cm,candidato,float64,4.857188962401162,preditor

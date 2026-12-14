@@ -68,10 +68,13 @@ def preparar_modelos(ctx):
 
 
     def pipeline(modelo):
-        """Agrupa pré-processamento, regressão e inversão do alvo."""
-        reg = TransformedTargetRegressor(regressor=modelo, func=np.log1p,
-                                        inverse_func=inversa_log,
-                                        **configuracao['pre_processamento']['transformacao_alvo'])
+        """Agrupa pré-processamento, regressão e transformação opcional do alvo."""
+        reg = TransformedTargetRegressor(
+            regressor=modelo,
+            func=np.log1p if ctx['USAR_LOG_ALVO'] else lambda y: y,
+            inverse_func=inversa_log if ctx['USAR_LOG_ALVO'] else lambda y: np.maximum(0, y),
+            **configuracao['pre_processamento']['transformacao_alvo']
+        )
         return Pipeline([('pre',pre_processador()), ('reg',reg)])
 
 
