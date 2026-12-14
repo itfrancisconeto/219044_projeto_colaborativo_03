@@ -17,7 +17,7 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
     metodo = 'Identification and Quantification of MPs'
     num = [sup, inf, 'Size min(μm)', 'Size max(μm)', 'SOC/SOM (g/kg)', 'Clay (%)', 'Silt (%)', 'Sand (%)', 'pH']
     cat = ['Land use', 'Sample pretreatment', metodo]
-    NUM, CAT = num[:4], cat.copy()
+    NUM, CAT = num[:4] + ['Latitude', 'Longitude'], cat.copy()
     versoes = {b: version(b) for b in ['pandas','numpy','matplotlib','openpyxl','scikit-learn']}
     print('Python:', platform.python_version(), '| CPU:', platform.machine())
     print(versoes)
@@ -43,8 +43,8 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         ORDEM=['Superficial','Profunda','Transição','Pontual','Sem profundidade','Intervalo inválido'],
         VERSOES=versoes, ALVO='abundance_corrected', NUM=NUM, CAT=CAT, PREDITORES=NUM+CAT,
         LIMIAR=20, K_EXTERNO=3, K_INTERNO=2, N_JOBS=2,
-        QUANTIL_OUTLIERS=0.995,
-        PUBLICACOES_EXCLUIDAS=['E139', 'E048', 'E243', 'E271', 'E200', 'E276', 'E209', 'E089'],
+        QUANTIL_OUTLIERS=1.0,
+        PUBLICACOES_EXCLUIDAS=['E139', 'E048', 'E243', 'E271', 'E200', 'E276', 'E209', 'E089', 'E126'],
         MODELOS_ATIVOS=MODELOS_ATIVOS,
         EXECUTAR_TABPFN=MODELOS_ATIVOS['TabPFN_v2'],
         CENARIOS_ATIVOS={'A': True, 'B': False, 'C': False},
@@ -76,7 +76,7 @@ def configuracao_modelos(ctx):
         },
         'LightGBM': {
             'parametros': {'n_estimators':100, 'learning_rate':.08, 'random_state':SEED,
-                           'n_jobs':N_JOBS, 'verbosity':-1},
+                           'n_jobs':N_JOBS, 'verbosity':-1, 'objective': 'regression_l1'},
             'grade': {'num_leaves':[15,31]}
         },
         'CatBoost': {

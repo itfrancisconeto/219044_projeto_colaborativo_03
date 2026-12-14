@@ -396,7 +396,8 @@ def interpretar(ctx):
         """Permuta atributos em blocos coerentes, calculando aumento do MAE."""
         xt, yt = X.iloc[teste].copy(), Y.iloc[teste]
         ref = mean_absolute_error(yt, model.predict(xt))
-        blocos = {'profundidade':NUM[:2], 'faixa_tamanho':NUM[2:], **{c:[c] for c in CAT}}
+        blocos = {'profundidade':NUM[:2], 'faixa_tamanho':NUM[2:4],
+          'localizacao':NUM[4:], **{c:[c] for c in CAT}}
         rng = np.random.default_rng(SEED+fold)
         linhas = []
         for nome, cols in blocos.items():

@@ -718,7 +718,7 @@ def consolidar(ctx):
             base[c] = base[c].astype(object).where(base[c].notna(), np.nan)
         # Tamanhos impossíveis são tratados como ausência, não como exclusão do alvo.
         invalidos = base[NUM[2]].le(0) | base[NUM[3]].le(0) | base[NUM[3]].lt(base[NUM[2]])
-        base.loc[invalidos, NUM[2:]] = np.nan
+        base.loc[invalidos, NUM[2:4]] = np.nan
         base[ALVO] = valores.loc[elegivel, ALVO]
         base['grupo'], base['camada'] = grupo[elegivel], classe[elegivel]
         return base.reset_index(drop=True), auditoria, status
