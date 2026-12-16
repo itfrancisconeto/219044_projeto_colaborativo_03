@@ -7,7 +7,7 @@ from src import dados
 
 
 def executar(ctx=None):
-    """Executa as seções 0–13; não treina modelos."""
+    """Executa as seções 2–6 e define os folds da seção 7; não treina modelos."""
     if ctx is None:
         ctx = criar_contexto()
     for etapa in (dados.importar, dados.auditar_estrutura, dados.diagnosticar,

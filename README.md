@@ -57,11 +57,11 @@ O pré-processamento (imputação, padronização e codificação categórica) �
 
 O **MAE profundo** é a métrica principal. RMSE, R², MAE por publicação, dispersão entre folds, tempo e memória antes/depois complementam a avaliação. Quando habilitado, o Random Forest é interpretado por importância de permutação e sensibilidade à profundidade, sem inferência causal.
 
-O relatório dinâmico da seção 20 do notebook apresenta as métricas da execução, compara os modelos e avalia a hipótese. Os resultados e metadados efetivos ficam em `results/`; não se fixam no README valores de configurações anteriores.
+O relatório dinâmico da seção 10 do notebook apresenta as métricas da execução, compara os modelos e avalia a hipótese. Os resultados e metadados efetivos ficam em `results/`; não se fixam no README valores de configurações anteriores.
 
 As conclusões são exploratórias. Permanecem pendentes a confirmação das unidades por registro, a disponibilidade pré-medição dos tamanhos, a auditoria de campanhas compartilhadas e a validação espacial independente. A separação por publicação não garante independência geográfica. A seleção pós-hoc das publicações limita a generalização das conclusões.
 
-A rastreabilidade das atividades do professor e dos slides está nas seções 18–19 do notebook. Os princípios FAIR são documentados por DOI, licença da base, hashes, dicionário, IDs, arquivos CSV/JSON, parâmetros e versões. A licença do código e o depósito final permanecem pendentes.
+A rastreabilidade das atividades do professor e dos slides está na seção 9 do notebook. Os princípios FAIR são documentados por DOI, licença da base, hashes, dicionário, IDs, arquivos CSV/JSON, parâmetros e versões. A licença do código e o depósito final permanecem pendentes.
 
 ---
 

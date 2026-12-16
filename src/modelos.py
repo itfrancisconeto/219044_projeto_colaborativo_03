@@ -1,4 +1,4 @@
-"""Modelos, validação e interpretação (seções 14–15 e 17)."""
+"""Modelos, validação e interpretação (seções 7–8)."""
 import json, gc
 from contextlib import nullcontext
 from html import escape

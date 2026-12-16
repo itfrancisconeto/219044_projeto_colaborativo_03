@@ -1,4 +1,4 @@
-"""Importação, EDA e preparação dos dados (seções 1–13)."""
+"""Importação, EDA e preparação dos dados (seções 3–7)."""
 import hashlib, json, platform
 from pathlib import Path
 import pandas as pd
@@ -518,7 +518,7 @@ def validacao_preliminar(ctx):
     display(folds_exibidos[colunas])
 
     if ativos['C']:
-        print('As quantidades definitivas do cenário C são apresentadas na seção 13.')
+        print('As quantidades definitivas do cenário C são apresentadas na seção 7.')
 
     display(suporte_exibido.rename(columns={
         'teste_sem_categoria_no_treino_A': 'teste_sem_categoria_nas_superficiais_elegiveis'
@@ -607,7 +607,7 @@ Fonte: Wu et al. (2026), https://doi.org/{DOI}, v1, CC BY 4.0. Preprint: https:/
 1. Obtenha o Excel no Zenodo ou use o arquivo local documentado em eda_metadados.json. Confira MD5 e SHA-256. O arquivo bruto não está incluído.
 2. Em ambiente local, instale as dependências com `pip install -r requirements.txt` (na raiz do projeto); no Colab, abra o notebook e faça upload do Excel se solicitado.
 3. Execute todas as células em ordem. Os resultados da EDA são salvos em results/ com prefixo eda_.
-4. Consulte eda_dicionario_information.csv, eda_esquema_characteristics.csv e eda_metadados.json para interpretar as tabelas. As regras de classificação estão na seção 7 e os folds na seção 9.
+4. Consulte eda_dicionario_information.csv, eda_esquema_characteristics.csv e eda_metadados.json para interpretar as tabelas. As regras de classificação estão na seção 4 e os folds na seção 5.
 5. Não interprete valores numéricos como itens/kg sem auditoria de unidade. Os folds são preliminares e não há resultados de regressão. Licença do código e depósito final a definir pela equipe.
 
 CSV UTF-8, JSON e PNG. Os IDs referenciam o arquivo de origem identificado pelos hashes. Citar os autores da base e preprint, além das fontes primárias quando aplicável.

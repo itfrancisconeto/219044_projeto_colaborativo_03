@@ -87,7 +87,7 @@ def carregar_sintese(ctx):
     if (set(modelos) != {m for m, ativo in meta.get('modelos_ativos', {}).items() if ativo}
             or set(cenarios) != {c for c, ativo in meta.get('cenarios_ativos', {}).items() if ativo}
             or int(meta['folds_externos']) != ctx['K_EXTERNO']):
-        raise ValueError('Os resultados exportados não correspondem à seleção atual. Execute as seções 13–18 antes da síntese.')
+        raise ValueError('Os resultados exportados não correspondem à seleção atual. Execute as seções 7–9 antes da síntese.')
     def filtrar(tabela):
         return tabela.loc[tabela.modelo.isin(modelos) & tabela.cenario.isin(cenarios)].copy()
     metricas = filtrar(pd.read_csv(pasta / 'metricas_folds.csv'))
@@ -205,7 +205,7 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
     """Resume os resultados completos em quatro partes, sem alterar as métricas."""
     ativos, cenarios = selecionados(ctx)
     tradicionais = [m for m in ativos if m in TRADICIONAIS]
-    linhas = ['### 1. Desempenho dos modelos']
+    linhas = ['### 10.1. Desempenho dos modelos']
     for cenario, dados in resumo.groupby('cenario'):
         a = dados.set_index('modelo')
         modelos = a.loc[a.index.intersection(tradicionais)]
@@ -219,7 +219,7 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
         if not modelos.empty:
             negativos = int(modelos.R2_mean.lt(0).sum())
             linhas.append(f'{negativos} de {len(modelos)} modelos tradicionais apresentaram R² médio negativo. Um R² negativo indica dificuldade de superar a média dos valores observados no teste pelo critério de erro quadrático.')
-    linhas.append('\n### 2. Comparação com a referência da mediana')
+    linhas.append('\n### 10.2. Comparação com a referência da mediana')
     for cenario, dados in resumo.groupby('cenario'):
         a = dados.set_index('modelo')
         linhas.append(f'**Cenário {cenario}:**')
@@ -240,7 +240,7 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
             else:
                 comparacao = 'igual ao da referência' if erro == referencia else 'maior que o da referência'
             linhas.append(f'{ROTULOS[modelo]}: MAE de {formatar_numero(erro)}, {comparacao}.')
-    linhas.append('\n### 3. Avaliação da hipótese')
+    linhas.append('\n### 10.3. Avaliação da hipótese')
     a = resumo.loc[resumo.cenario.eq('A')].set_index('modelo')
     if 'A' not in cenarios:
         linhas.append('O treino exclusivamente superficial não foi selecionado; a hipótese principal não pode ser avaliada.')
@@ -262,7 +262,7 @@ def sintetizar_evidencias(ctx, resumo, deltas, sens):
         linhas.append('Essa comparação não comprova superioridade estatística nem permite uma conclusão universal sobre os modelos.')
     else:
         linhas.append('A comparação está incompleta. Consulte as falhas e os metadados da execução.')
-    linhas.append('\n### 4. Resposta à pergunta de pesquisa')
+    linhas.append('\n### 10.4. Resposta à pergunta de pesquisa')
     if 'A' not in cenarios or a.empty:
         linhas.append('Não há resultados completos do treino exclusivamente superficial para responder à pergunta principal.')
     elif 'Mediana' not in a.index or a.drop(index='Mediana').empty:
