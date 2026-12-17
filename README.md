@@ -33,7 +33,7 @@ A base [Zenodo v1 — Wu et al. (2026)](https://doi.org/10.5281/zenodo.20806151)
 - **Recorte de 20 cm:** amostras inteiramente até o limiar são superficiais; as inteiramente a partir dele são profundas. Intervalos de transição, pontuais, ausentes ou inválidos não entram no experimento. Duplicatas exatas sem ID são tratadas e auditadas.
 - **Filtros experimentais:** quantil de abundância e lista de publicações configuráveis. A exclusão de publicações após observar erros elevados é uma análise de sensibilidade pós-hoc, não definitiva nem evidência de registros inválidos. A base original é preservada.
 
-Na configuração registrada no notebook v2, o filtro por quantil está desativado e nove publicações são excluídas experimentalmente. A base analítica contém 4.643 registros (4.265 superficiais e 378 profundos), após a exclusão de 294 registros por publicação. Essas contagens variam conforme a configuração.
+Na configuração de referência, o filtro por quantil está desativado e nove publicações são excluídas experimentalmente. A base analítica contém 4.643 registros (4.265 superficiais e 378 profundos), após a exclusão de 294 registros por publicação. Essas contagens variam conforme a configuração.
 
 ### 3. Protocolo experimental
 
@@ -57,11 +57,11 @@ O pré-processamento (imputação, padronização e codificação categórica) �
 
 O **MAE profundo** é a métrica principal. RMSE, R², MAE por publicação, dispersão entre folds, tempo e memória antes/depois complementam a avaliação. Quando habilitado, o Random Forest é interpretado por importância de permutação e sensibilidade à profundidade, sem inferência causal.
 
-O relatório dinâmico da seção 10 do notebook apresenta as métricas da execução, compara os modelos e avalia a hipótese. Os resultados e metadados efetivos ficam em `results/`; não se fixam no README valores de configurações anteriores.
+O relatório dinâmico da seção 10 do notebook apresenta as métricas da execução, compara os modelos e avalia a hipótese. Os resultados e metadados efetivos ficam em `results/`.
 
 As conclusões são exploratórias. Permanecem pendentes a confirmação das unidades por registro, a disponibilidade pré-medição dos tamanhos, a auditoria de campanhas compartilhadas e a validação espacial independente. A separação por publicação não garante independência geográfica. A seleção pós-hoc das publicações limita a generalização das conclusões.
 
-A rastreabilidade das atividades do professor e dos slides está na seção 9 do notebook. Os princípios FAIR são documentados por DOI, licença da base, hashes, dicionário, IDs, arquivos CSV/JSON, parâmetros e versões. A licença do código e o depósito final permanecem pendentes.
+A matriz de rastreabilidade dos marcos T01 a T28 está na seção 9 do notebook. As seções 5, 10 e 11 reúnem os materiais e as pendências de convite, checkpoints, manuscrito, revisão e entrega. Os princípios FAIR são documentados por DOI, licença da base, hashes, dicionário, IDs, arquivos CSV/JSON, parâmetros e versões. A licença do código e o depósito final permanecem pendentes.
 
 ---
 
@@ -121,7 +121,7 @@ Se o container já existir, utilize `docker start projeto-219044`. Se a porta 88
 
 ### 7. Configurar os experimentos
 
-Os parâmetros estão centralizados em [`src/config.py`](src/config.py). Os valores abaixo correspondem à configuração registrada no notebook v2; consulte o arquivo para os valores vigentes.
+Os parâmetros estão centralizados em [`src/config.py`](src/config.py). Os valores abaixo correspondem à configuração de referência; consulte o arquivo para os valores vigentes.
 
 | Parâmetro | Valor de referência / efeito |
 |---|---|
@@ -206,7 +206,7 @@ O último script analisa as saídas sem retreinar. Não é necessário executar 
 | `importancia_permutacao.csv`, `sensibilidade_profundidade.csv` | Interpretabilidade |
 | `metadados.json`, `requirements.txt`, arquivos ZIP | Configuração, versões e reprodução |
 
-Preserve as saídas anteriores antes de reexecutar, pois os arquivos são sobrescritos. A última célula do notebook reúne os pacotes de resultados e o notebook; confira se o nome do notebook nessa célula corresponde ao arquivo utilizado.
+Preserve as saídas de cada execução antes de reexecutar, pois os arquivos são sobrescritos. A última célula do notebook reúne os pacotes de resultados e o notebook; confira se o nome do notebook nessa célula corresponde ao arquivo utilizado.
 
 Ao terminar, encerre o Jupyter com `Ctrl+C`, saia do shell (`exit`) e, se não houver outras tarefas, execute `docker stop projeto-219044` no Linux. Use o Git fora do container e preserve o commit e o hash da planilha. Não versione o Excel bruto, pesos, tokens, caches ou o ZIP consolidado.
 

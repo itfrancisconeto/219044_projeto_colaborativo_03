@@ -65,7 +65,7 @@ class EnsembleTradicional(RegressorMixin, BaseEstimator):
 
 
 def preparar_modelos(ctx):
-    """14. Pré-processamento e modelos."""
+    """T15 e T16 — Pré-processamento e modelos."""
     # Dependências explícitas das etapas anteriores.
     CAT = ctx['CAT']
     NUM = ctx['NUM']
@@ -213,7 +213,7 @@ def prever_tabpfn_blocos(ctx, treino, teste, fold, progresso=None, teste_superfi
 
 
 def treinar(ctx, progresso=False):
-    """15. Treinamento e avaliação externa."""
+    """T15 e T16 — Treinamento e avaliação externa."""
     # Dependências explícitas das etapas anteriores.
     ALVO = ctx['ALVO']
     EXECUTAR_TABPFN = ctx['EXECUTAR_TABPFN']
@@ -230,7 +230,7 @@ def treinar(ctx, progresso=False):
     TABPFN_THREADS = ctx['TABPFN_THREADS']
     TABPFN_LOTE = ctx['TABPFN_LOTE']
 
-    # Atividade do professor — pp. 11–14 e 20
+    # Marcos T15, T16 e T17.
 
     def avaliar(y, pred, grupos):
         """Calcula erros na escala original e MAE com peso igual por publicação."""
@@ -466,7 +466,7 @@ def treinar(ctx, progresso=False):
 
 
 def interpretar(ctx):
-    """17. Interpretabilidade e sensibilidade."""
+    """T18 — Interpretabilidade e sensibilidade."""
     # Dependências explícitas das etapas anteriores.
     CAT = ctx['CAT']
     NUM = ctx['NUM']
@@ -478,7 +478,7 @@ def interpretar(ctx):
     interpretaveis = ctx['interpretaveis']
     sup = ctx['sup']
 
-    # Atividade do professor — p. 15
+    # Marcos T18.
 
     def importancia_agrupada(model, teste, fold, cenario):
         """Permuta atributos em blocos coerentes, calculando aumento do MAE."""

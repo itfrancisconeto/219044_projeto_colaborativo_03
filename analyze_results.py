@@ -1,4 +1,4 @@
-"""Analisa métricas e previsões já salvas, sem treinar novamente (slides 14, 17–19)."""
+"""Analisa métricas e previsões já salvas, sem treinar novamente (T17)."""
 import os
 if __name__ == "__main__":
     os.environ.setdefault("MPLBACKEND", "Agg")

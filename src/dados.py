@@ -10,12 +10,12 @@ from .config import compactar_resultados
 
 
 def importar(ctx):
-    """1. Proveniência e importação (FAIR — F, A, R)."""
+    """T04 e T05 — Proveniência e importação (FAIR — F, A, R)."""
     # Dependências explícitas das etapas anteriores.
     ARQUIVO = ctx['ARQUIVO']
     MD5_PUBLICADO = ctx['MD5_PUBLICADO']
 
-    # Atividade do professor — pp. 6, 9, 17–18
+    # Marcos T04, T05 e T14.
 
     def carregar_base(nome_arquivo):
         """Carrega as duas abas sem alterar o arquivo de origem."""
@@ -50,7 +50,7 @@ def importar(ctx):
     identidade = identificar_arquivo(arquivo)
     display(pd.Series(identidade, name='valor').to_frame())
     if not identidade['md5_coincide']:
-        print('Checksum local registrado; a equipe autorizou prosseguir com esta cópia.')
+        print('Checksum local registrado; identidade com a fonte oficial não demonstrada.')
 
     ctx.update({
         'arquivo': arquivo,
@@ -62,12 +62,12 @@ def importar(ctx):
 
 
 def auditar_estrutura(ctx):
-    """2. Estrutura tabular, tipos e vínculo entre abas (FAIR — I)."""
+    """T05 — Estrutura tabular, tipos e vínculo entre abas (FAIR — I)."""
     # Dependências explícitas das etapas anteriores.
     caracteristicas = ctx['caracteristicas']
     df = ctx['df']
 
-    # Atividade do professor — pp. 6, 11, 17–18
+    # Marcos T05 e T14.
 
     def auditar_abas(df, caracteristicas):
         """Confere unicidade, correspondência de IDs e coerência do uso do solo."""
@@ -97,7 +97,7 @@ def auditar_estrutura(ctx):
 
 
 def diagnosticar(ctx):
-    """3. Qualidade: ausências, duplicações e valores inválidos."""
+    """T05 e T14 — Qualidade: ausências, duplicações e valores inválidos."""
     # Dependências explícitas das etapas anteriores.
     alvo = ctx['alvo']
     df = ctx['df']
@@ -105,7 +105,7 @@ def diagnosticar(ctx):
     num = ctx['num']
     sup = ctx['sup']
 
-    # Atividade do professor — pp. 6, 11 e 20
+    # Marcos T05 e T14.
 
     def padronizar_ausencias(df):
         """Normaliza espaços e marcadores textuais de ausência na cópia."""
@@ -150,7 +150,7 @@ def diagnosticar(ctx):
 
 
 def documentar_variaveis(ctx):
-    """4. Alvo, preditores candidatos e dicionário (FAIR — I, R)."""
+    """T05 — Alvo, preditores candidatos e dicionário (FAIR — I, R)."""
     # Dependências explícitas das etapas anteriores.
     alvo = ctx['alvo']
     caracteristicas = ctx['caracteristicas']
@@ -161,7 +161,7 @@ def documentar_variaveis(ctx):
     sup = ctx['sup']
     valores = ctx['valores']
 
-    # Atividade do professor — pp. 6, 9–11, 17–18 e 20
+    # Marcos T05 e T13.
 
     def criar_dicionario(dados):
         """Documenta significado, unidade e papel de cada campo de information."""
@@ -214,13 +214,13 @@ def documentar_variaveis(ctx):
 
 
 def agrupar_estudos(ctx):
-    """5. Grupos de estudos, cobertura e dependência."""
+    """T05 e T09 — Grupos de estudos, cobertura e dependência."""
     # Dependências explícitas das etapas anteriores.
     BIB = ctx['BIB']
     PASTA = ctx['PASTA']
     dados = ctx['dados']
 
-    # Atividade do professor — pp. 6, 10–11, 13 e 20
+    # Marcos T05 e T09.
 
     def normalizar(s):
         """Normaliza texto bibliográfico sem alterar a referência original."""
@@ -370,13 +370,13 @@ def auditar_marco_inicial(ctx):
 
 
 def analisar_alvo(ctx):
-    """6. Distribuição da abundância e valores extremos."""
+    """T05 e T14 — Distribuição da abundância e valores extremos."""
     # Dependências explícitas das etapas anteriores.
     alvo = ctx['alvo']
     salvar_figura = ctx['salvar_figura']
     valores = ctx['valores']
 
-    # Atividade do professor — pp. 6, 11 e 14
+    # Marcos T05 e T14.
 
     def resumir_alvo(y):
         """Calcula descritivas e extremos pelo IQR, mantendo zeros válidos."""
@@ -428,7 +428,7 @@ def analisar_alvo(ctx):
 
 
 def analisar_profundidade(ctx):
-    """7. Profundidade: definição do recorte e análise de sensibilidade exploratória."""
+    """T05 e T14 — Profundidade: definição do recorte e análise de sensibilidade exploratória."""
     # Dependências explícitas das etapas anteriores.
     LIMITE = ctx['LIMITE']
     LIMITES = ctx['LIMITES']
@@ -441,7 +441,7 @@ def analisar_profundidade(ctx):
     valores = ctx['valores']
     y = ctx['y']
 
-    # Atividade do professor — pp. 5–6, 10–11, 15 e 21
+    # Marcos T05 e T14.
 
     def classificar_profundidade(u, l, limite):
         """Classifica intervalos completos sem confundir amostras de transição."""
@@ -499,7 +499,7 @@ def analisar_profundidade(ctx):
 
 
 def analisar_camadas(ctx):
-    """8. Viabilidade ambiental e metodológica por camada."""
+    """T05 e T14 — Viabilidade ambiental e metodológica por camada."""
     # Dependências explícitas das etapas anteriores.
     ORDEM = ctx['ORDEM']
     camada = ctx['camada']
@@ -514,7 +514,7 @@ def analisar_camadas(ctx):
     valores = ctx['valores']
     y = ctx['y']
 
-    # Atividade do professor — pp. 6, 10–11, 15 e 19
+    # Marcos T05 e T14.
 
     def cobertura_preditores():
         """Mede completude efetiva dos candidatos por camada e total."""
@@ -560,7 +560,7 @@ def analisar_camadas(ctx):
 
 
 def validacao_preliminar(ctx):
-    """9. Protocolo de validação preliminar — sem treinamento."""
+    """T09 — Protocolo de validação preliminar — sem treinamento."""
     # Dependências explícitas das etapas anteriores.
     N_FOLDS = ctx['N_FOLDS']
     camada = ctx['camada']
@@ -569,7 +569,7 @@ def validacao_preliminar(ctx):
     grupo = ctx['grupo']
     y = ctx['y']
 
-    # Atividade do professor — pp. 10–13, 15, 20–21
+    # Marcos T09.
 
     def construir_folds(n_folds=N_FOLDS):
         """Gera folds externos por estudos profundos e verifica disjunção."""
@@ -644,7 +644,7 @@ def validacao_preliminar(ctx):
 
 
 def exportar_eda(ctx):
-    """10. Rastreabilidade dos resultados e princípios FAIR."""
+    """T13 e T14 — Rastreabilidade dos resultados e princípios FAIR."""
     # Dependências explícitas das etapas anteriores.
     ARTIGO = ctx['ARTIGO']
     DOI = ctx['DOI']
@@ -683,7 +683,7 @@ def exportar_eda(ctx):
     uso = ctx['uso']
     y = ctx['y']
 
-    # Atividade do professor — pp. 6, 17–19 e 24
+    # Marcos T13 e T14.
 
     def exportar_csv(nome, tabela, indice=False):
         """Salva tabela em formato aberto, sem modificar a planilha original."""
@@ -715,12 +715,12 @@ def exportar_eda(ctx):
 Fonte: Wu et al. (2026), https://doi.org/{DOI}, v1, CC BY 4.0. Preprint: https://doi.org/{ARTIGO}.
 
 1. Obtenha o Excel no Zenodo ou use o arquivo local documentado em eda_metadados.json. Confira MD5 e SHA-256. O arquivo bruto não está incluído.
-2. Em ambiente local, instale as dependências com `pip install -r requirements.txt` (na raiz do projeto); no Colab, abra o notebook e faça upload do Excel se solicitado.
+2. Em ambiente local, siga o README do projeto e instale as dependências em CPU.
 3. Execute todas as células em ordem. Os resultados da EDA são salvos em results/ com prefixo eda_.
 4. Consulte eda_dicionario_information.csv, eda_esquema_characteristics.csv e eda_metadados.json para interpretar as tabelas. As regras de classificação estão na seção 4 e os folds na seção 5.
 5. Não interprete valores numéricos como itens/kg sem auditoria de unidade. Os folds são preliminares e não há resultados de regressão. Licença do código e depósito final a definir pela equipe.
 
-CSV UTF-8, JSON e PNG. Os IDs referenciam o arquivo de origem identificado pelos hashes. Citar os autores da base e preprint, além das fontes primárias quando aplicável.
+Marcos T05, T09, T13, T14 e T25: consulte a matriz da seção 9 do notebook. CSV UTF-8, JSON e PNG. Os IDs referenciam o arquivo de origem identificado pelos hashes. Citar os autores da base e preprint, além das fontes primárias quando aplicável.
 """, encoding='utf-8')
 
 
@@ -741,7 +741,7 @@ CSV UTF-8, JSON e PNG. Os IDs referenciam o arquivo de origem identificado pelos
 
 
 def concluir_eda(ctx):
-    """11. Checklist de requisitos e decisão sobre a proposta."""
+    """T05 e T09 — Checklist de requisitos e decisão sobre a proposta."""
     # Dependências explícitas das etapas anteriores.
     LIMITE = ctx['LIMITE']
     PASTA = ctx['PASTA']
@@ -750,7 +750,7 @@ def concluir_eda(ctx):
     estudos = ctx['estudos']
     folds = ctx['folds_exibidos']
 
-    # Atividade do professor — pp. 10, 17–19 e 24
+    # Marcos T05 e T09.
 
     def concluir_eda():
         """Resume a viabilidade sem extrapolar conclusões de modelos não treinados."""
@@ -773,7 +773,7 @@ def concluir_eda(ctx):
 
 
 def consolidar(ctx):
-    """12. Consolidação da base analítica."""
+    """T05 e T14 — Consolidação da base analítica."""
     # Dependências explícitas das etapas anteriores.
     ALVO = ctx['ALVO']
     ARQUIVO_UNIDADES = ctx['ARQUIVO_UNIDADES']
@@ -796,13 +796,18 @@ def consolidar(ctx):
 
 
     def verificar_unidades():
-        """Usa auditoria externa por ID se fornecida; não deduz unidades pelo método."""
-        if not ARQUIVO_UNIDADES.exists():
+        """Seleciona registros com unidade documentada quando o filtro está ativo."""
+        if not ctx['USAR_FILTRO_UNIDADES']:
             return pd.Series(True, index=dados.index), 'operacional: CF válido, unidade não confirmada por ID'
+        if not ARQUIVO_UNIDADES.exists():
+            raise FileNotFoundError(f'Arquivo obrigatório: {ARQUIVO_UNIDADES}')
         u = pd.read_csv(ARQUIVO_UNIDADES, dtype=str)
         assert {'ID','unidade','fonte'}.issubset(u.columns) and u.ID.is_unique
         ok = u.unidade.eq('items/kg') & u.fonte.fillna('').str.strip().ne('')
-        return dados.ID.astype(str).isin(u.loc[ok,'ID']), 'items/kg auditados por ID e fonte'
+        confirmados = dados.ID.astype(str).isin(u.loc[ok,'ID'])
+        if not confirmados.any():
+            raise ValueError('Nenhum registro com unidade items/kg documentada.')
+        return confirmados, 'items/kg auditados por ID e fonte'
 
 
     def consolidar_base():
@@ -856,7 +861,7 @@ def consolidar(ctx):
 
 
 def definir_folds(ctx):
-    """13. Folds externos e cenários de treino habilitados."""
+    """T09 e T14 — Folds externos e cenários de treino habilitados."""
     # Dependências explícitas das etapas anteriores.
     G = ctx['G']
     K_EXTERNO = ctx['K_EXTERNO']
@@ -902,7 +907,7 @@ def definir_folds(ctx):
 
         return np.sort(np.r_[representantes, complemento])
 
-    # Atividade do professor — pp. 10–13 e 20–21
+    # Marcos T09 e T14.
 
     def construir_cenarios():
         """Separa publicações e cria contextos A, B e C reproduzíveis."""

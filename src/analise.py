@@ -24,7 +24,7 @@ def diferencas_pareadas(p):
 
 
 def resumir(ctx):
-    """16. Resultados comparativos e resposta à pergunta."""
+    """T17 — Resultados comparativos e resposta à pergunta."""
     # Dependências explícitas das etapas anteriores.
     ALVO = ctx['ALVO']
     K_EXTERNO = ctx['K_EXTERNO']
@@ -32,7 +32,7 @@ def resumir(ctx):
     metricas = ctx['metricas']
     previsoes = ctx['previsoes']
 
-    # Atividade do professor — pp. 14, 19 e 24
+    # Marcos T17.
 
     def resumir_metricas():
         """Resume apenas combinações com os três folds concluídos."""
@@ -136,13 +136,13 @@ def comparar_camadas(ctx):
 
 
 def comparar_publicacoes(ctx):
-    """16.1. Comparação por estudo e visualização complementar."""
+    """T17 — Comparação por estudo e visualização complementar."""
     # Dependências explícitas das etapas anteriores.
     RESULTADOS = ctx['RESULTADOS']
     erros_estudos = ctx['erros_estudos']
     resumo = ctx['resumo']
 
-    # Atividade do professor — pp. 14 e 19
+    # Marcos T17.
 
     def comparar_estudos(tabela):
         """Compara erros A/B/C na mesma publicação de teste."""
@@ -170,7 +170,7 @@ def comparar_publicacoes(ctx):
 
 
 def exportar(ctx):
-    """18. FAIR, rastreabilidade e pacote de reprodução."""
+    """T13 e T25 — FAIR, rastreabilidade e pacote de reprodução."""
     # Dependências explícitas das etapas anteriores.
     ALVO = ctx['ALVO']
     ARTIGO = ctx['ARTIGO']
@@ -187,7 +187,7 @@ def exportar(ctx):
     metricas = ctx['metricas']
     status_unidade = ctx['status_unidade']
 
-    # Atividade do professor — pp. 13, 17–19
+    # Marcos T13, T17 e T25.
 
     def versoes_experimento():
         """Registra dependências instaladas e ausentes."""
@@ -262,9 +262,9 @@ def exportar(ctx):
         dic.to_csv(RESULTADOS/'dicionario.csv')
         (RESULTADOS/'README.md').write_text(f"""# Experimentos de generalização vertical — 219044
 Fonte: Wu et al. (2026), https://doi.org/{DOI}, CC BY 4.0; preprint https://doi.org/{ARTIGO}. Atribuir autores e fontes primárias. Excel bruto não incluído.
-Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§2–9 em ordem. No Colab, use CPU (sem acelerador), execute a instalação antes da seção 2 e obtenha acesso aos pesos TabPFN v2. Em execução local, instale as dependências e use CPU. Os modelos recebem os mesmos registros elegíveis de cada cenário. O TabPFN divide o treino em blocos disjuntos, processa cada bloco sequencialmente em CPU e combina as previsões pela média na escala original. A predição continua em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
-O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §6. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; não se exige igualdade com o arquivo oficial para esta execução autorizada.
-Cenários ativos e divisão por publicações: §7 e metadados.json. Comparações entre cenários só são preenchidas quando há pares disponíveis. O teste superficial complementar, quando aplicável, reutiliza os ajustes do treino exclusivamente superficial; IDs, métricas e previsões em arquivos *_superficiais*.csv, comparação por fold e publicação em comparacao_camadas_*.csv. O teste profundo permanece principal. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Licença do código, repositório público/DOI e avaliação pelo especialista pendentes.
+Obtenha o Excel em data/. Execute read_data.py, run_models.py e analyze_results.py na raiz, ou abra o notebook em notebooks/ e execute §§2–9 em ordem. Siga o README do projeto para instalar as dependências em CPU e obter acesso aos pesos TabPFN v2. Os modelos recebem os mesmos registros elegíveis de cada cenário. O TabPFN divide o treino em blocos disjuntos, processa cada bloco sequencialmente em CPU e combina as previsões pela média na escala original. A predição continua em pequenos lotes. As configurações efetivas estão em metadados.json. Consulte falhas.csv. Não interpretar como comparação completa se houver falhas.
+O alvo é abundance_corrected; status de unidade: {status_unidade}. Para confirmação por ID, forneça data/unidades_confirmadas.csv conforme §6. Não usar resultados exploratórios como medições validadas de contaminação. O hash da cópia usada está nos metadados; a identidade binária com a fonte oficial deve ser verificada.
+Cenários ativos e divisão por publicações: §7 e metadados.json. Comparações entre cenários só são preenchidas quando há pares disponíveis. O teste superficial complementar, quando aplicável, reutiliza os ajustes do treino exclusivamente superficial; IDs, métricas e previsões em arquivos *_superficiais*.csv, comparação por fold e publicação em comparacao_camadas_*.csv. O teste profundo permanece principal. IDs, métricas, previsões, parâmetros, tempos, falhas, importância e sensibilidade estão em CSV; versões e configuração em JSON. Não há inferência causal nem equivalência estatística. Marcos T13, T15–T18 e T25: consulte a matriz da seção 9 do notebook. Licença do código, depósito com DOI e avaliação pelo especialista pendentes.
 """,encoding='utf-8')
         compactar_resultados(RESULTADOS)
 

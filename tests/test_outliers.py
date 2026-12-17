@@ -13,6 +13,7 @@ class TesteOutliers(TestCase):
     def test_exclusao_nas_duas_camadas(self):
         with TemporaryDirectory() as pasta:
             c = criar_contexto(Path(pasta))
+            c['USAR_FILTRO_UNIDADES'] = False
             y = [0., 1., 2., 3., 100., 100.]
             camada = pd.Series(['Superficial', 'Profunda'] * 3)
             df = pd.DataFrame({col: [1.] * 6 for col in c['PREDITORES']})

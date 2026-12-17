@@ -1,4 +1,4 @@
-"""Importa, diagnostica e consolida a base (slides 6, 10–11, 17–18, 20)."""
+"""Importa, diagnostica e consolida a base (T05, T09 e T14)."""
 import os
 if __name__ == "__main__":
     os.environ.setdefault("MPLBACKEND", "Agg")
@@ -13,7 +13,7 @@ def executar(ctx=None):
     for etapa in (dados.importar, dados.auditar_estrutura, dados.diagnosticar,
                   dados.documentar_variaveis, dados.agrupar_estudos, dados.analisar_alvo,
                   dados.analisar_profundidade, dados.analisar_camadas,
-                  dados.validacao_preliminar, dados.exportar_eda, dados.concluir_eda,
+                  dados.auditar_marco_inicial, dados.validacao_preliminar, dados.exportar_eda, dados.concluir_eda,
                   dados.consolidar, dados.definir_folds):
         etapa(ctx)
     return ctx

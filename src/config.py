@@ -1,4 +1,4 @@
-"""Configuração compartilhada, caminhos e empacotamento (slides 13, 17–18)."""
+"""Configuração compartilhada, caminhos e empacotamento (T09 e T13)."""
 from pathlib import Path
 from importlib.metadata import version
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -58,6 +58,7 @@ def criar_contexto(raiz=RAIZ, executar_tabpfn=True):
         TABPFN_ESTIMADORES=1,
         TABPFN_THREADS=2,
         TABPFN_LOTE=16,
+        USAR_FILTRO_UNIDADES=False, # partículas/kg
         ARQUIVO_UNIDADES=raiz/'data'/'unidades_confirmadas.csv')
 
 

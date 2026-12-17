@@ -1,4 +1,4 @@
-"""Executa os cenários habilitados em CPU (slides 11–15, 20)."""
+"""Executa os cenários habilitados em CPU (T15, T16, T17 e T18)."""
 import os
 if __name__ == "__main__":
     os.environ.setdefault("MPLBACKEND", "Agg")

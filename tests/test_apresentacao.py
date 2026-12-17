@@ -113,4 +113,30 @@ class TesteApresentacao(TestCase):
         for nome in ('TabPFN','MLP','Random Forest','XGBoost','LightGBM','CatBoost','cenário A','cenário B','cenário C','Cenário A','Cenário B','Cenário C'):
             self.assertNotIn(nome,fontes)
         textos = '\n'.join(''.join(c['source']) for c in n['cells'] if c['cell_type'] == 'markdown')
-        self.assertIn('| Requisito | Slides (páginas) | Onde consultar |',textos)
+        self.assertIn('| Marco | Tarefa | Evidência | Situação |',textos)
+        for i in range(1, 29):
+            self.assertEqual(textos.count(f'| T{i:02d} |'), 1)
+        self.assertNotIn('Atividade do professor', textos)
+        self.assertNotIn('Slides (páginas)', textos)
+
+    def test_comparacao_pareada_publicacoes(self):
+        """T17 — pares idênticos, peso igual por estudo e teste de sinais condicional."""
+        self.selecionar(['Mediana','RF'], ['A'])
+        p = pd.DataFrame([dict(ID=i, grupo=g, fold=f, cenario='A', modelo=m,
+                               abundance_corrected=10., previsto=10.+erro)
+                          for i,g,f,e in [(1,'E1',1,1.),(2,'E1',1,3.),(3,'E2',2,2.),(4,'E3',3,4.)]
+                          for m,erro in [('Mediana',e),('RF',0.)]])
+        arquivo = self.ctx['RESULTADOS']/'previsoes.csv'
+        p.to_csv(arquivo,index=False)
+        resumo = pd.DataFrame({'modelo':['Mediana','RF'],'cenario':['A','A']})
+        with patch.object(apresentacao,'display'):
+            tabela = apresentacao.comparar_publicacoes_pareadas(self.ctx,resumo)
+        r = tabela.iloc[0]
+        self.assertEqual(r['publicações'],3)
+        self.assertEqual(r['B menor'],3)
+        self.assertAlmostEqual(r['delta médio A-B'],8/3)
+        self.assertAlmostEqual(r['p condicional'],.25)
+        self.assertAlmostEqual(r['p Holm condicional'],.25)
+        p.iloc[:-1].to_csv(arquivo,index=False)
+        with self.assertRaisesRegex(ValueError,'mesmos IDs'):
+            apresentacao.comparar_publicacoes_pareadas(self.ctx,resumo)
