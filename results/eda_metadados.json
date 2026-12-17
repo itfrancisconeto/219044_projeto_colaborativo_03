@@ -69,7 +69,18 @@
     "Sample pretreatment",
     "Identification and Quantification of MPs"
   ],
-  "coordenadas": "somente diagnóstico",
+  "preditores_selecionados": [
+    "Upper depth (cm)",
+    "Lower depth (cm)",
+    "Size min(μm)",
+    "Size max(μm)",
+    "Latitude",
+    "Longitude",
+    "Land use",
+    "Sample pretreatment",
+    "Identification and Quantification of MPs"
+  ],
+  "coordenadas": "preditores se selecionadas na configuração",
   "duplicatas": "sinalizadas, não removidas",
   "outliers": {
     "alvo": "abundance_corrected",

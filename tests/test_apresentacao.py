@@ -112,4 +112,5 @@ class TesteApresentacao(TestCase):
         fontes = '\n'.join(''.join(c['source']) for c in n['cells'] if c['cell_type'] == 'code')
         for nome in ('TabPFN','MLP','Random Forest','XGBoost','LightGBM','CatBoost','cenário A','cenário B','cenário C','Cenário A','Cenário B','Cenário C'):
             self.assertNotIn(nome,fontes)
-        self.assertIn('Atividade do professor',fontes)
+        textos = '\n'.join(''.join(c['source']) for c in n['cells'] if c['cell_type'] == 'markdown')
+        self.assertIn('| Requisito | Slides (páginas) | Onde consultar |',textos)

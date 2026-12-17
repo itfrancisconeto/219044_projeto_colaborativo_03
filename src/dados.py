@@ -197,6 +197,8 @@ def documentar_variaveis(ctx):
 
 
     dicionario = criar_dicionario(dados)
+    dicionario.loc[ctx['ALVO'], 'papel'] = 'alvo experimental'
+    dicionario.loc[ctx['PREDITORES'], 'papel'] = 'preditor selecionado'
     esquema_characteristics = pd.DataFrame([{'grupo': a, 'categoria': b if not str(b).startswith('Unnamed:') else '',
         'unidade': '%' if i >= 2 else '—', 'papel': 'descrição de partículas; não usar como preditor' if i >= 2 else 'chave/metadado'}
         for i, (a,b) in enumerate(caracteristicas.columns)])
@@ -257,6 +259,113 @@ def agrupar_estudos(ctx):
         'origens': origens,
         'salvar_figura': salvar_figura,
     })
+    return ctx
+
+
+
+def auditar_marco_inicial(ctx):
+    """Complementa a auditoria técnica, sem alterar dados, filtros ou folds."""
+    import re
+    from itertools import combinations
+
+    dados, grupo = ctx['dados'], ctx['grupo']
+    valores = ctx['valores']
+    pasta = ctx['PASTA']
+    datas = dados['Sampling date'].astype('string').str.strip()
+    # A precisão do campo varia (ano, mês, dia e intervalos). Trabalhamos
+    # somente com anos explícitos, sem imputar datas nem usar ano de publicação.
+    def anos_coleta(data):
+        if pd.isna(data):
+            return (None, None)
+        partes = re.fullmatch(r'(\d{4})(?:\s*\.\s*\d{1,2}){0,2}(?:\s*[-–]\s*(\d{4})(?:\s*\.\s*\d{1,2}){0,2})?', str(data))
+        if partes is None:
+            return (None, None)
+        inicio = int(partes[1])
+        fim = int(partes[2]) if partes[2] else inicio
+        return (inicio, fim) if inicio <= fim else (None, None)
+
+    tempo = pd.DataFrame(datas.map(anos_coleta).tolist(), index=dados.index,
+                         columns=['ano_inicial', 'ano_final']).astype('Int64')
+    tempo = tempo.assign(ID=dados.ID, grupo=grupo, data_original=dados['Sampling date'])
+    tempo['situacao'] = 'ano identificado'
+    tempo.loc[datas.isna(), 'situacao'] = 'ausente'
+    tempo.loc[datas.notna() & tempo.ano_inicial.isna(), 'situacao'] = 'não interpretado'
+    tempo.to_csv(pasta/'eda_auditoria_datas.csv', index=False)
+    print('Dimensão temporal — datas de coleta, não anos de publicação:')
+    display(tempo.situacao.value_counts().rename('registros').to_frame())
+    periodos = tempo.dropna(subset=['ano_inicial', 'ano_final'])
+    if not periodos.empty:
+        print(f'Anos de coleta reportados: {periodos.ano_inicial.min()}–{periodos.ano_final.max()}.')
+        print('Intervalos entre anos distintos:', int(periodos.ano_inicial.ne(periodos.ano_final).sum()))
+        display(periodos.groupby(['ano_inicial', 'ano_final']).size().rename('registros').to_frame())
+    print('Percentual de datas ausentes:', round(datas.isna().mean()*100, 2))
+
+    # Triagem conservadora: coordenadas exatamente iguais em publicações distintas.
+    # Sobreposição de anos é apenas um indício; não identifica campanhas.
+    locais = valores[['Latitude', 'Longitude']].join(tempo[['ID', 'grupo', 'ano_inicial', 'ano_final']])
+    locais = locais.dropna(subset=['Latitude', 'Longitude', 'grupo'])
+    linhas = []
+    for (lat, lon), local in locais.groupby(['Latitude', 'Longitude']):
+        for (g1, a), (g2, b) in combinations(local.groupby('grupo'), 2):
+            intervalos_a = a[['ano_inicial', 'ano_final']].dropna().drop_duplicates()
+            intervalos_b = b[['ano_inicial', 'ano_final']].dropna().drop_duplicates()
+            sobrepoe = any(i <= l and k <= j for i, j in intervalos_a.itertuples(index=False, name=None)
+                           for k, l in intervalos_b.itertuples(index=False, name=None))
+            incerto = a.ano_inicial.isna().any() or b.ano_inicial.isna().any()
+            status = ('anos sobrepostos' if sobrepoe else
+                      'datas insuficientes' if incerto else 'anos sem sobreposição')
+            linhas.append(dict(Latitude=lat, Longitude=lon, grupo_1=g1, grupo_2=g2,
+                               registros_1=len(a), registros_2=len(b), situacao=status))
+    pares = pd.DataFrame(linhas, columns=['Latitude', 'Longitude', 'grupo_1', 'grupo_2',
+                                         'registros_1', 'registros_2', 'situacao'])
+    pares.to_csv(pasta/'eda_candidatos_campanhas.csv', index=False)
+    print('Unidade de agrupamento: publicação; independência entre campanhas não confirmada.')
+    print('Publicações:', len(ctx['estudos']), '| registros sem grupo:', grupo.isna().sum())
+    print('Locais reportados distintos:', dados['Location'].nunique(),
+          '| pares de coordenadas distintos:', valores[['Latitude', 'Longitude']].dropna().drop_duplicates().shape[0])
+    print('Coordenadas compartilhadas entre publicações:', pares[['Latitude', 'Longitude']].drop_duplicates().shape[0])
+    print('Pares de publicações por local (triagem, não confirmação de campanha):')
+    display(pares.situacao.value_counts().rename('pares').to_frame())
+    if not pares.empty:
+        display(pares.groupby(['grupo_1', 'grupo_2', 'situacao']).size().rename('locais').to_frame())
+    print('Lista completa: results/eda_candidatos_campanhas.csv; conferir artigos primários para confirmar.')
+
+    # Unidades físicas exigem evidência por ID; não inferir pelo CF ou pelo método.
+    confirmados = pd.Series(False, index=dados.index)
+    if ctx['ARQUIVO_UNIDADES'].is_file():
+        u = pd.read_csv(ctx['ARQUIVO_UNIDADES'], dtype=str)
+        if not {'ID', 'unidade', 'fonte'}.issubset(u.columns) or not u.ID.is_unique:
+            raise ValueError('Auditoria de unidades: informe ID único, unidade e fonte.')
+        ok = u.unidade.eq('items/kg') & u.fonte.fillna('').str.strip().ne('')
+        confirmados = dados.ID.astype(str).isin(u.loc[ok, 'ID'])
+    unidade = dados[['ID', 'Title']].assign(grupo=grupo, items_kg_documentado=confirmados)
+    unidade.to_csv(pasta/'eda_auditoria_unidades.csv', index=False)
+    print('Unidades — registros com items/kg documentado na auditoria externa:', int(confirmados.sum()),
+          '| sem essa confirmação:', int((~confirmados).sum()))
+    print('Sem confirmação não significa unidade incorreta. CF não comprova unidade física.')
+
+    # A cópia de referência continua sendo a utilizada no projeto.
+    print('Proveniência — DOI:', ctx['DOI'])
+    display(pd.Series(ctx['identidade'], name='valor').to_frame())
+    if not ctx['identidade']['md5_coincide']:
+        print('MD5 divergente: identidade binária com Zenodo não demonstrada; causa não confirmada.')
+        oficial = ctx['ARQUIVO'].parent/'zenodo_original.xlsx'
+        if oficial.is_file():
+            md5 = hashlib.md5(oficial.read_bytes()).hexdigest()
+            print('MD5 da cópia oficial fornecida:', md5)
+            if md5 == ctx['MD5_PUBLICADO']:
+                for aba, header in [('information', 0), ('characteristics', [0, 1])]:
+                    local = pd.read_excel(ctx['ARQUIVO'], sheet_name=aba, header=header)
+                    original = pd.read_excel(oficial, sheet_name=aba, header=header)
+                    try:
+                        pd.testing.assert_frame_equal(local, original, check_dtype=False, check_exact=True)
+                        print(aba, ': conteúdo tabular idêntico na ordem original; bytes distintos.')
+                    except AssertionError:
+                        print(aba, ': conteúdo, esquema ou ordem diferem; revisar antes de trocar a base.')
+            else:
+                print('Cópia auxiliar não corresponde ao MD5 publicado; comparação inconclusiva.')
+        else:
+            print('Para comparar o conteúdo, forneça data/zenodo_original.xlsx (download do DOI).')
     return ctx
 
 
@@ -592,7 +701,8 @@ def exportar_eda(ctx):
                 'limites_exploratorios_cm': LIMITES, 'folds_preliminares': N_FOLDS, 'alvo': alvo,
                 'unidade_alvo': 'itens/kg quando aplicável; unidade por registro a confirmar',
                 'criterios': 'alvo numérico finito e não negativo; intervalo positivo; superfície: inferior <= limiar; profunda: superior >= limiar; cruzamento: transição; grupos por publicação',
-                'preditores_candidatos': num+cat, 'coordenadas': 'somente diagnóstico',
+                'preditores_candidatos': num+cat, 'preditores_selecionados': ctx['PREDITORES'],
+                'coordenadas': 'preditores se selecionadas na configuração',
                 'duplicatas': 'sinalizadas, não removidas', 'outliers': ctx['criterio_outliers'],
                 'status': 'EDA real; nenhum modelo treinado; folds diagnósticos, não definitivos'}
 
